@@ -19,7 +19,7 @@ export class HeroArt {
     const line=(a:number,b:number,c:number,d:number,color=outline,w=3)=>{g.lineStyle(w,color,1);g.lineBetween(a,b,c,d)};
     const ellipse=(x:number,y:number,w:number,h:number,c:number)=>{g.fillStyle(c);g.fillEllipse(x,y,w,h)};
     const rect=(x:number,y:number,w:number,h:number,c:number)=>{g.fillStyle(c);g.fillRoundedRect(x,y,w,h,3)};
-    const poly=(pts:number[],c:number,stroke=outline)=>{g.fillStyle(c);g.lineStyle(2.4,stroke,1);g.fillPoints(Phaser.Geom.Polygon.Earcut?Array.from({length:pts.length/2},(_,i)=>new Phaser.Math.Vector2(pts[i*2],pts[i*2+1])):[],true);g.strokePoints(Array.from({length:pts.length/2},(_,i)=>new Phaser.Math.Vector2(pts[i*2],pts[i*2+1])),true,true)};
+    const poly=(pts:number[],c:number,stroke=outline)=>{g.fillStyle(c);g.lineStyle(2.4,stroke,1);g.fillPoints(Array.from({length:pts.length/2},(_,i)=>new Phaser.Math.Vector2(pts[i*2],pts[i*2+1])),true);g.strokePoints(Array.from({length:pts.length/2},(_,i)=>new Phaser.Math.Vector2(pts[i*2],pts[i*2+1])),true,true)};
     // Drop shadow on the ground (character always drawn full-body).
     ellipse(0,1,49,9,0x090c17);
     const lSwing=step*13,rSwing=-step*13;
