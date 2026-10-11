@@ -5,7 +5,7 @@ class City extends Phaser.Scene {
  p!:Phaser.Physics.Arcade.Sprite; platforms!:Phaser.Physics.Arcade.StaticGroup; enemies!:Phaser.Physics.Arcade.Group; coins!:Phaser.Physics.Arcade.Group; boss!:Phaser.Physics.Arcade.Sprite; keys!:Record<string,Phaser.Input.Keyboard.Key>; cursors!:Phaser.Types.Input.Keyboard.CursorKeys; hud!:Phaser.GameObjects.Text;
  hero:Hero='bruno'; hp=5; score=0; bossHp=10; inv=0; attackAt=0; dashAt=0; won=false;
  constructor(){super('City')}
- preload(){for(const h of ['bruno','miyuki']){this.load.image(h+'_fallback','/assets/'+h+'.svg');this.load.spritesheet(h+'_sheet','/assets/'+h+'_sheet.png',{frameWidth:128,frameHeight:144})}}
+ preload(){for(const h of ['bruno','miyuki']){this.load.image(h+'_fallback','/assets/'+h+'.svg');/* Spritesheet PNG only loaded after publishing validated frames */}}
  create(){
   this.load.on('loaderror',(file:Phaser.Loader.File)=>console.warn('Asset indisponível:',file.key));
   this.cameras.main.setBackgroundColor('#0a1023');this.physics.world.setBounds(0,0,L,H);
@@ -16,7 +16,7 @@ class City extends Phaser.Scene {
   platform(L/2,526,L);[[350,404,190],[730,360,190],[1090,415,220],[1490,345,200],[1900,390,230],[2290,350,200],[2700,405,200],[3130,360,230],[3550,405,180]].forEach(v=>platform(v[0],v[1],v[2]));
   this.coins=this.physics.add.group({allowGravity:false});for(let x=240;x<3700;x+=160){const c=this.add.circle(x,280+x*7%115,10,0xffdc64).setStrokeStyle(3,0xfff5c3);this.physics.add.existing(c);this.coins.add(c)}
   this.enemies=this.physics.add.group();for(let x=540;x<3500;x+=400){const e=this.add.rectangle(x,440,38,65,x%3?0xb95a68:0x8c65a6).setStrokeStyle(3,0x222039);this.physics.add.existing(e);(e.body as Phaser.Physics.Arcade.Body).setCollideWorldBounds(true).setVelocityX(x%2?60:-60);this.enemies.add(e)}
-  this.p=this.physics.add.sprite(110,420,this.textures.exists('bruno_sheet')?'bruno_sheet':'bruno_fallback').setDisplaySize(72,108).setCollideWorldBounds(true);this.p.setSize(35,80);
+  this.p=this.physics.add.sprite(110,420,'bruno_fallback').setDisplaySize(76,116).setCollideWorldBounds(true);this.p.setSize(58,140);
   this.p.setDepth(9);this.physics.add.collider(this.p,this.platforms);this.physics.add.collider(this.enemies,this.platforms);
   this.physics.add.overlap(this.p,this.coins,(_p,c)=>{c.destroy();this.score+=10;this.hudUpdate()});
   this.physics.add.overlap(this.p,this.enemies,()=>this.hurt());
