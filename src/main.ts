@@ -5,7 +5,7 @@ class City extends Phaser.Scene {
  p!:Phaser.Physics.Arcade.Sprite; platforms!:Phaser.Physics.Arcade.StaticGroup; enemies!:Phaser.Physics.Arcade.Group; coins!:Phaser.Physics.Arcade.Group; boss!:Phaser.Physics.Arcade.Sprite; keys!:Record<string,Phaser.Input.Keyboard.Key>; cursors!:Phaser.Types.Input.Keyboard.CursorKeys; hud!:Phaser.GameObjects.Text;
  hero:Hero='bruno'; hp=5; score=0; bossHp=10; inv=0; attackAt=0; dashAt=0; won=false;
  constructor(){super('City')}
- preload(){for(const h of ['bruno','miyuki'])for(const a of ['idle','run','attack'])this.load.image(h+'_'+a,'/assets/'+h+'_'+a+'.png')}
+ preload(){for(const h of ['bruno','miyuki'])for(const a of ['idle','run','attack'])this.load.image(h+'_'+a,'/assets/'+h+'.svg')}
  create(){
   this.cameras.main.setBackgroundColor('#0a1023');this.physics.world.setBounds(0,0,L,H);
   const sky=this.add.graphics().setScrollFactor(.15);for(let i=0;i<52;i++){const x=i*105,ht=135+i*67%165;sky.fillStyle(0x101b38);sky.fillRect(x,H-145-ht,92,ht);sky.fillStyle(0x3d7590,.5);for(let j=0;j<4;j++)sky.fillRect(x+12+j*19,H-115-ht,6,12)}
