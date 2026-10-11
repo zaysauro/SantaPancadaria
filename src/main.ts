@@ -16,13 +16,13 @@ class City extends Phaser.Scene {
   platform(L/2,526,L);[[350,404,190],[730,360,190],[1090,415,220],[1490,345,200],[1900,390,230],[2290,350,200],[2700,405,200],[3130,360,230],[3550,405,180]].forEach(v=>platform(v[0],v[1],v[2]));
   this.coins=this.physics.add.group({allowGravity:false});for(let x=240;x<3700;x+=160){const c=this.add.circle(x,280+x*7%115,10,0xffdc64).setStrokeStyle(3,0xfff5c3);this.physics.add.existing(c);this.coins.add(c)}
   this.enemies=this.physics.add.group();for(let x=540;x<3500;x+=400){const e=this.add.rectangle(x,440,38,65,x%3?0xb95a68:0x8c65a6).setStrokeStyle(3,0x222039);this.physics.add.existing(e);(e.body as Phaser.Physics.Arcade.Body).setCollideWorldBounds(true).setVelocityX(x%2?60:-60);this.enemies.add(e)}
-  this.p=this.physics.add.sprite(110,420,'bruno_sheet',0).setDisplaySize(96,108).setCollideWorldBounds(true);this.p.setSize(30,58).setOffset(17,10).setDragX(1200).setMaxVelocity(600,900);
+  this.p=this.physics.add.sprite(110,420,'bruno_sheet',0).setDisplaySize(112,126).setCollideWorldBounds(true);this.p.setSize(24,48).setOffset(20,21).setDragX(1200).setMaxVelocity(600,900);this.p.setOrigin(.5,.97);
   this.p.setDepth(9);this.physics.add.collider(this.p,this.platforms);this.physics.add.collider(this.enemies,this.platforms);
   this.physics.add.overlap(this.p,this.coins,(_p,c)=>{c.destroy();this.score+=10;this.hudUpdate()});
   this.physics.add.overlap(this.p,this.enemies,()=>this.hurt());
   this.boss=this.physics.add.sprite(3910,435,'bruno_fallback').setTint(0xf65d73).setDisplaySize(100,130).setCollideWorldBounds(true).setImmovable(true);
   this.physics.add.collider(this.boss,this.platforms);this.physics.add.overlap(this.p,this.boss,()=>this.hurt());
-  this.cameras.main.setBounds(0,0,L,H).startFollow(this.p,true,.08,.08);
+  this.cameras.main.setBounds(0,0,L,H).startFollow(this.p,true,.12,.1).setZoom(1.28);this.cameras.main.setFollowOffset(0,75);
   this.cursors=this.input.keyboard!.createCursorKeys();this.keys=this.input.keyboard!.addKeys('A,D,J,K,SHIFT,T,R') as Record<string,Phaser.Input.Keyboard.Key>;
   this.hud=this.add.text(18,14,'',{fontFamily:'monospace',fontSize:'19px',color:'#ffffff',stroke:'#090a18',strokeThickness:5}).setScrollFactor(0).setDepth(20);this.hudUpdate();
   this.add.text(3650,210,'CHEFE DA CIDADE',{fontFamily:'monospace',fontSize:'22px',color:'#ff7b9c'});
@@ -87,7 +87,7 @@ class City extends Phaser.Scene {
    else this.p.setFrame(frame);
    // Small breathing and weight shift. Do not change the collision body.
    const breathe=grounded&&speed<24?Math.sin(time*.004)*.012:0;
-   this.p.setScale(1.5*(1+breathe),1.5*(1-breathe));
+   this.p.setScale(1.75*(1+breathe),1.75*(1-breathe));
    this.p.setAngle(grounded?Phaser.Math.Clamp(body.velocity.x/100,-2.3,2.3):0);
   }
   this.enemies.getChildren().forEach(o=>{
@@ -99,4 +99,4 @@ class City extends Phaser.Scene {
  }
 }
 function consumeTouch(key:string){const t=(window as any).santaTouch;if(!t?.[key])return false;t[key]=false;return true}
-new Phaser.Game({type:Phaser.AUTO,parent:'game',width:W,height:H,backgroundColor:'#080d1d',pixelArt:true,physics:{default:'arcade',arcade:{gravity:{x:0,y:1200},debug:false}},scene:[City],scale:{mode:Phaser.Scale.FIT,autoCenter:Phaser.Scale.CENTER_BOTH}});
+new Phaser.Game({type:Phaser.AUTO,parent:'game',width:W,height:H,backgroundColor:'#080d1d',pixelArt:false,render:{antialias:true,antialiasGL:true,roundPixels:false},physics:{default:'arcade',arcade:{gravity:{x:0,y:1200},debug:false}},scene:[City],scale:{mode:Phaser.Scale.FIT,autoCenter:Phaser.Scale.CENTER_BOTH}});
