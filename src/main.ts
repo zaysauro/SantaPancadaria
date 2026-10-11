@@ -5,7 +5,7 @@ class City extends Phaser.Scene {
  p!:Phaser.Physics.Arcade.Sprite; platforms!:Phaser.Physics.Arcade.StaticGroup; enemies!:Phaser.Physics.Arcade.Group; coins!:Phaser.Physics.Arcade.Group; boss!:Phaser.Physics.Arcade.Sprite; keys!:Record<string,Phaser.Input.Keyboard.Key>; cursors!:Phaser.Types.Input.Keyboard.CursorKeys; hud!:Phaser.GameObjects.Text;
  hero:Hero='bruno'; hp=5; score=0; bossHp=10; inv=0; attackAt=0; dashAt=0; won=false;
  constructor(){super('City')}
- preload(){for(const h of ['bruno','miyuki']){this.load.image(h+'_fallback','/assets/'+h+'.svg');/* Spritesheet PNG only loaded after publishing validated frames */}}
+ preload(){for(const h of ['bruno','miyuki']){this.load.image(h+'_fallback','/assets/'+h+'.svg');this.load.spritesheet(h+'_sheet','/assets/'+h+'_sheet.png',{frameWidth:64,frameHeight:72})}}
  create(){
   this.load.on('loaderror',(file:Phaser.Loader.File)=>console.warn('Asset indisponível:',file.key));
   this.cameras.main.setBackgroundColor('#0a1023');this.physics.world.setBounds(0,0,L,H);
@@ -16,7 +16,7 @@ class City extends Phaser.Scene {
   platform(L/2,526,L);[[350,404,190],[730,360,190],[1090,415,220],[1490,345,200],[1900,390,230],[2290,350,200],[2700,405,200],[3130,360,230],[3550,405,180]].forEach(v=>platform(v[0],v[1],v[2]));
   this.coins=this.physics.add.group({allowGravity:false});for(let x=240;x<3700;x+=160){const c=this.add.circle(x,280+x*7%115,10,0xffdc64).setStrokeStyle(3,0xfff5c3);this.physics.add.existing(c);this.coins.add(c)}
   this.enemies=this.physics.add.group();for(let x=540;x<3500;x+=400){const e=this.add.rectangle(x,440,38,65,x%3?0xb95a68:0x8c65a6).setStrokeStyle(3,0x222039);this.physics.add.existing(e);(e.body as Phaser.Physics.Arcade.Body).setCollideWorldBounds(true).setVelocityX(x%2?60:-60);this.enemies.add(e)}
-  this.p=this.physics.add.sprite(110,420,'bruno_fallback').setDisplaySize(76,116).setCollideWorldBounds(true);this.p.setSize(58,140);
+  this.p=this.physics.add.sprite(110,420,'bruno_sheet',0).setDisplaySize(96,108).setCollideWorldBounds(true);this.p.setSize(34,62).setOffset(15,8);
   this.p.setDepth(9);this.physics.add.collider(this.p,this.platforms);this.physics.add.collider(this.enemies,this.platforms);
   this.physics.add.overlap(this.p,this.coins,(_p,c)=>{c.destroy();this.score+=10;this.hudUpdate()});
   this.physics.add.overlap(this.p,this.enemies,()=>this.hurt());
@@ -26,12 +26,12 @@ class City extends Phaser.Scene {
   this.cursors=this.input.keyboard!.createCursorKeys();this.keys=this.input.keyboard!.addKeys('A,D,J,K,SHIFT,T,R') as Record<string,Phaser.Input.Keyboard.Key>;
   this.hud=this.add.text(18,14,'',{fontFamily:'monospace',fontSize:'19px',color:'#ffffff',stroke:'#090a18',strokeThickness:5}).setScrollFactor(0).setDepth(20);this.hudUpdate();
   this.add.text(3650,210,'CHEFE DA CIDADE',{fontFamily:'monospace',fontSize:'22px',color:'#ff7b9c'});
-  this.input.keyboard!.on('keydown-T',()=>{this.hero=this.hero==='bruno'?'miyuki':'bruno';this.p.setTexture(this.textures.exists(this.hero+'_sheet')?this.hero+'_sheet':this.hero+'_fallback');this.hudUpdate()});
+  this.input.keyboard!.on('keydown-T',()=>{this.hero=this.hero==='bruno'?'miyuki':'bruno';this.p.setTexture(this.hero+'_sheet',0);this.hudUpdate()});
   this.input.keyboard!.on('keydown-R',()=>this.scene.restart());
  }
  hudUpdate(){this.hud?.setText(this.hero.toUpperCase()+'  VIDA '+ '♥'.repeat(Math.max(0,this.hp))+'   MOEDAS '+this.score+'   CHEFE '+Math.max(0,this.bossHp)+'/10')}
  hurt(){if(this.time.now<this.inv||this.won)return;this.inv=this.time.now+1000;this.hp--;this.p.setTint(0xff6688);this.time.delayedCall(250,()=>this.p?.clearTint());this.p.setVelocityY(-280);this.hudUpdate();if(this.hp<=0){this.physics.pause();this.add.text(W/2,H/2,'FIM DE JOGO\nPressione R para reiniciar',{fontSize:'30px',align:'center',color:'#ff94a5'}).setOrigin(.5).setScrollFactor(0)}}
- attack(special:boolean){if(this.time.now-this.attackAt<(special?1000:220))return;this.attackAt=this.time.now;this.p.setTexture(this.textures.exists(this.hero+'_sheet')?this.hero+'_sheet':this.hero+'_fallback');if(this.textures.exists(this.hero+'_sheet'))this.p.setFrame(5);this.time.delayedCall(180,()=>{if(this.p?.active)this.p.setTexture(this.textures.exists(this.hero+'_sheet')?this.hero+'_sheet':this.hero+'_fallback')});
+ attack(special:boolean){if(this.time.now-this.attackAt<(special?1000:220))return;this.attackAt=this.time.now;this.p.setTexture(this.hero+'_sheet',special?6:5);this.time.delayedCall(180,()=>{if(this.p?.active)this.p.setTexture(this.hero+'_sheet',0)});
   const dir=this.p.flipX?-1:1,range=special?190:90,col=this.hero==='bruno'?0x28caff:0xff4db0;
   const fx=this.add.circle(this.p.x+dir*60,this.p.y-12,special?55:27,col,.45).setStrokeStyle(4,col);this.tweens.add({targets:fx,alpha:0,scale:1.5,duration:190,onComplete:()=>fx.destroy()});
   this.enemies.getChildren().forEach(o=>{const e=o as Phaser.GameObjects.Rectangle;if(Math.abs(e.x-this.p.x)<range&&Math.abs(e.y-this.p.y)<95&&Math.sign(e.x-this.p.x)===dir){e.destroy();this.score+=25}});
@@ -42,7 +42,7 @@ class City extends Phaser.Scene {
   if((Phaser.Input.Keyboard.JustDown(this.cursors.space)||Phaser.Input.Keyboard.JustDown(this.cursors.up)||consumeTouch('jump'))&&body.blocked.down)this.p.setVelocityY(this.hero==='miyuki'?-570:-520);
   if(Phaser.Input.Keyboard.JustDown(this.keys.SHIFT)||consumeTouch('dash')&&this.time.now-this.dashAt>850){this.dashAt=this.time.now;this.p.setVelocityX((this.p.flipX?-1:1)*550)}
   if(Phaser.Input.Keyboard.JustDown(this.keys.J)||consumeTouch('attack'))this.attack(false);if(Phaser.Input.Keyboard.JustDown(this.keys.K)||consumeTouch('special'))this.attack(true);
-  if(consumeTouch('switch')){this.hero=this.hero==='bruno'?'miyuki':'bruno';this.p.setTexture(this.textures.exists(this.hero+'_sheet')?this.hero+'_sheet':this.hero+'_fallback');this.hudUpdate()}if(this.textures.exists(this.hero+'_sheet')&&this.time.now-this.attackAt>190){this.p.setTexture(this.hero+'_sheet');this.p.setFrame(!body.blocked.down?3:Math.abs(body.velocity.x)>15?(Math.floor(this.time.now/110)%2?1:2):0)}this.enemies.getChildren().forEach(o=>{const e=o as Phaser.GameObjects.Rectangle,b=e.body as Phaser.Physics.Arcade.Body;if(b.blocked.left)b.setVelocityX(60);if(b.blocked.right)b.setVelocityX(-60);if(Math.abs(e.x-this.p.x)<180)b.setVelocityX(e.x>this.p.x?-75:75)});
+  if(consumeTouch('switch')){this.hero=this.hero==='bruno'?'miyuki':'bruno';this.p.setTexture(this.textures.exists(this.hero+'_sheet')?this.hero+'_sheet':this.hero+'_fallback');this.hudUpdate()}if(this.time.now-this.attackAt>190){this.p.setTexture(this.hero+'_sheet');this.p.setFrame(!body.blocked.down?3:Math.abs(body.velocity.x)>15?(Math.floor(this.time.now/110)%2?1:2):0)}this.enemies.getChildren().forEach(o=>{const e=o as Phaser.GameObjects.Rectangle,b=e.body as Phaser.Physics.Arcade.Body;if(b.blocked.left)b.setVelocityX(60);if(b.blocked.right)b.setVelocityX(-60);if(Math.abs(e.x-this.p.x)<180)b.setVelocityX(e.x>this.p.x?-75:75)});
  }
 }
 function consumeTouch(key:string){const t=(window as any).santaTouch;if(!t?.[key])return false;t[key]=false;return true}
