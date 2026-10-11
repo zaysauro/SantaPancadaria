@@ -1,9 +1,10 @@
+import { HeroArt } from './heroArt';
 import Phaser from 'phaser';
 const W=960,H=540,L=4100;
 type Hero='bruno'|'miyuki';
 class City extends Phaser.Scene {
  p!:Phaser.Physics.Arcade.Sprite; platforms!:Phaser.Physics.Arcade.StaticGroup; enemies!:Phaser.Physics.Arcade.Group; coins!:Phaser.Physics.Arcade.Group; boss!:Phaser.Physics.Arcade.Sprite; keys!:Record<string,Phaser.Input.Keyboard.Key>; cursors!:Phaser.Types.Input.Keyboard.CursorKeys; hud!:Phaser.GameObjects.Text;
- hero:Hero='bruno'; hp=5; score=0; bossHp=10; inv=0; attackAt=0; dashAt=0; won=false; walkClock=0; lastGrounded=false; punchIndex=0; dashUntil=0; attackUntil=0;
+ art!:HeroArt; hero:Hero='bruno'; hp=5; score=0; bossHp=10; inv=0; attackAt=0; dashAt=0; won=false; walkClock=0; lastGrounded=false; punchIndex=0; dashUntil=0; attackUntil=0;
  constructor(){super('City')}
  preload(){for(const h of ['bruno','miyuki']){this.load.image(h+'_fallback','/assets/'+h+'.svg');this.load.spritesheet(h+'_sheet','/assets/'+h+'_sheet.png',{frameWidth:64,frameHeight:72})}}
  create(){
@@ -17,7 +18,7 @@ class City extends Phaser.Scene {
   this.coins=this.physics.add.group({allowGravity:false});for(let x=240;x<3700;x+=160){const c=this.add.circle(x,280+x*7%115,10,0xffdc64).setStrokeStyle(3,0xfff5c3);this.physics.add.existing(c);this.coins.add(c)}
   this.enemies=this.physics.add.group();for(let x=540;x<3500;x+=400){const e=this.add.rectangle(x,440,38,65,x%3?0xb95a68:0x8c65a6).setStrokeStyle(3,0x222039);this.physics.add.existing(e);(e.body as Phaser.Physics.Arcade.Body).setCollideWorldBounds(true).setVelocityX(x%2?60:-60);this.enemies.add(e)}
   this.p=this.physics.add.sprite(110,420,'bruno_sheet',0).setDisplaySize(112,126).setCollideWorldBounds(true);this.p.setSize(24,48).setOffset(20,21).setDragX(1200).setMaxVelocity(600,900);this.p.setOrigin(.5,.97);
-  this.p.setDepth(9);this.physics.add.collider(this.p,this.platforms);this.physics.add.collider(this.enemies,this.platforms);
+  this.p.setVisible(false);this.art=new HeroArt(this);this.physics.add.collider(this.p,this.platforms);this.physics.add.collider(this.enemies,this.platforms);
   this.physics.add.overlap(this.p,this.coins,(_p,c)=>{c.destroy();this.score+=10;this.hudUpdate()});
   this.physics.add.overlap(this.p,this.enemies,()=>this.hurt());
   this.boss=this.physics.add.sprite(3910,435,'bruno_fallback').setTint(0xf65d73).setDisplaySize(100,130).setCollideWorldBounds(true).setImmovable(true);
@@ -28,6 +29,7 @@ class City extends Phaser.Scene {
   this.add.text(3650,210,'CHEFE DA CIDADE',{fontFamily:'monospace',fontSize:'22px',color:'#ff7b9c'});
   this.input.keyboard!.on('keydown-T',()=>{this.hero=this.hero==='bruno'?'miyuki':'bruno';this.p.setTexture(this.hero+'_sheet',0);this.hudUpdate()});
   this.input.keyboard!.on('keydown-R',()=>this.scene.restart());
+  this.events.once(Phaser.Scenes.Events.SHUTDOWN,()=>this.art.destroy());
  }
  hudUpdate(){this.hud?.setText(this.hero.toUpperCase()+'  VIDA '+ '♥'.repeat(Math.max(0,this.hp))+'   MOEDAS '+this.score+'   CHEFE '+Math.max(0,this.bossHp)+'/10')}
  hurt(){if(this.time.now<this.inv||this.won)return;this.inv=this.time.now+1000;this.hp--;this.p.setTint(0xff6688);this.time.delayedCall(250,()=>this.p?.clearTint());this.p.setVelocityY(-280);this.hudUpdate();if(this.hp<=0){this.physics.pause();this.add.text(W/2,H/2,'FIM DE JOGO\nPressione R para reiniciar',{fontSize:'30px',align:'center',color:'#ff94a5'}).setOrigin(.5).setScrollFactor(0)}}
@@ -38,7 +40,10 @@ class City extends Phaser.Scene {
   if(this.boss.active&&Math.abs(this.boss.x-this.p.x)<range+30&&Math.abs(this.boss.y-this.p.y)<130){this.bossHp-=special?2:1;this.boss.setTintFill(0xffffff);this.time.delayedCall(120,()=>this.boss?.active&&this.boss.setTint(0xf65d73));if(this.bossHp<=0){this.boss.destroy();this.won=true;this.add.text(W/2,H/2,'FASE CONCLUÍDA!\nBruno & Miyuki venceram!',{fontSize:'32px',align:'center',color:'#ffe18c'}).setOrigin(.5).setScrollFactor(0)}}this.hudUpdate()
  }
  update(time:number,delta:number){
-  if(!this.p?.active||this.hp<=0||this.won)return;
+  if(!this.p?.active)return;
+  const bodyForArt=this.p.body as Phaser.Physics.Arcade.Body;
+  this.art.draw(this.p.x,bodyForArt.bottom,this.hero,this.p.flipX,time,bodyForArt.velocity.x,!bodyForArt.blocked.down,time<this.attackUntil,time<this.attackUntil&&this.attackUntil-time>260,time<this.inv);
+  if(this.hp<=0||this.won)return;
   const body=this.p.body as Phaser.Physics.Arcade.Body;
   const t=(window as any).santaTouch;
   const left=this.cursors.left.isDown||this.keys.A.isDown||!!t?.left;
