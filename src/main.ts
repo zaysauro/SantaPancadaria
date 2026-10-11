@@ -1,15 +1,17 @@
+import { decorateCity } from './cityDecor';
+import { FoeArt } from './foeArt';
 import { HeroArt } from './heroArt';
 import Phaser from 'phaser';
 const W=960,H=540,L=4100;
 type Hero='bruno'|'miyuki';
 class City extends Phaser.Scene {
  p!:Phaser.Physics.Arcade.Sprite; platforms!:Phaser.Physics.Arcade.StaticGroup; enemies!:Phaser.Physics.Arcade.Group; coins!:Phaser.Physics.Arcade.Group; boss!:Phaser.Physics.Arcade.Sprite; keys!:Record<string,Phaser.Input.Keyboard.Key>; cursors!:Phaser.Types.Input.Keyboard.CursorKeys; hud!:Phaser.GameObjects.Text;
- art!:HeroArt; hero:Hero='bruno'; hp=5; score=0; bossHp=10; inv=0; attackAt=0; dashAt=0; won=false; walkClock=0; lastGrounded=false; punchIndex=0; dashUntil=0; attackUntil=0;
+ art!:HeroArt; foes!:FoeArt; hero:Hero='bruno'; hp=5; score=0; bossHp=10; inv=0; attackAt=0; dashAt=0; won=false; walkClock=0; lastGrounded=false; punchIndex=0; dashUntil=0; attackUntil=0;
  constructor(){super('City')}
  preload(){for(const h of ['bruno','miyuki']){this.load.image(h+'_fallback','/assets/'+h+'.svg');this.load.spritesheet(h+'_sheet','/assets/'+h+'_sheet.png',{frameWidth:64,frameHeight:72})}}
  create(){
   this.load.on('loaderror',(file:Phaser.Loader.File)=>console.warn('Asset indisponível:',file.key));
-  this.cameras.main.setBackgroundColor('#0a1023');this.physics.world.setBounds(0,0,L,H);
+  this.cameras.main.setBackgroundColor('#0a1023');this.physics.world.setBounds(0,0,L,H);decorateCity(this,L,H);
   const sky=this.add.graphics().setScrollFactor(.15);for(let i=0;i<52;i++){const x=i*105,ht=135+i*67%165;sky.fillStyle(0x101b38);sky.fillRect(x,H-145-ht,92,ht);sky.fillStyle(0x3d7590,.5);for(let j=0;j<4;j++)sky.fillRect(x+12+j*19,H-115-ht,6,12)}
   const mid=this.add.graphics().setScrollFactor(.48);for(let i=0;i<34;i++){const x=i*132,ht=110+i*47%120;mid.fillStyle(i%2?0x24213d:0x18283d);mid.fillRect(x,H-95-ht,120,ht);mid.fillStyle(i%3?0xf93d92:0x1de0eb,.75);mid.fillRect(x+15,H-77-ht,75,5)}
   this.platforms=this.physics.add.staticGroup();
@@ -18,18 +20,18 @@ class City extends Phaser.Scene {
   this.coins=this.physics.add.group({allowGravity:false});for(let x=240;x<3700;x+=160){const c=this.add.circle(x,280+x*7%115,10,0xffdc64).setStrokeStyle(3,0xfff5c3);this.physics.add.existing(c);this.coins.add(c)}
   this.enemies=this.physics.add.group();for(let x=540;x<3500;x+=400){const e=this.add.rectangle(x,440,38,65,x%3?0xb95a68:0x8c65a6).setStrokeStyle(3,0x222039);this.physics.add.existing(e);(e.body as Phaser.Physics.Arcade.Body).setCollideWorldBounds(true).setVelocityX(x%2?60:-60);this.enemies.add(e)}
   this.p=this.physics.add.sprite(110,420,'bruno_sheet',0).setDisplaySize(112,126).setCollideWorldBounds(true);this.p.setSize(24,48).setOffset(20,21).setDragX(1200).setMaxVelocity(600,900);this.p.setOrigin(.5,.97);
-  this.p.setVisible(false);this.art=new HeroArt(this);this.physics.add.collider(this.p,this.platforms);this.physics.add.collider(this.enemies,this.platforms);
+  this.p.setVisible(false);this.art=new HeroArt(this);this.physics.add.collider(this.p,this.platforms);this.physics.add.collider(this.enemies,this.platforms);this.enemies.getChildren().forEach(e=>(e as Phaser.GameObjects.Rectangle).setVisible(false));
   this.physics.add.overlap(this.p,this.coins,(_p,c)=>{c.destroy();this.score+=10;this.hudUpdate()});
   this.physics.add.overlap(this.p,this.enemies,()=>this.hurt());
   this.boss=this.physics.add.sprite(3910,435,'bruno_fallback').setTint(0xf65d73).setDisplaySize(100,130).setCollideWorldBounds(true).setImmovable(true);
-  this.physics.add.collider(this.boss,this.platforms);this.physics.add.overlap(this.p,this.boss,()=>this.hurt());
+  this.boss.setVisible(false);this.foes=new FoeArt(this);this.physics.add.collider(this.boss,this.platforms);this.physics.add.overlap(this.p,this.boss,()=>this.hurt());
   this.cameras.main.setBounds(0,0,L,H).startFollow(this.p,true,.12,.1).setZoom(1.28);this.cameras.main.setFollowOffset(0,75);
   this.cursors=this.input.keyboard!.createCursorKeys();this.keys=this.input.keyboard!.addKeys('A,D,J,K,SHIFT,T,R') as Record<string,Phaser.Input.Keyboard.Key>;
   this.hud=this.add.text(18,14,'',{fontFamily:'monospace',fontSize:'19px',color:'#ffffff',stroke:'#090a18',strokeThickness:5}).setScrollFactor(0).setDepth(20);this.hudUpdate();
   this.add.text(3650,210,'CHEFE DA CIDADE',{fontFamily:'monospace',fontSize:'22px',color:'#ff7b9c'});
   this.input.keyboard!.on('keydown-T',()=>{this.hero=this.hero==='bruno'?'miyuki':'bruno';this.p.setTexture(this.hero+'_sheet',0);this.hudUpdate()});
   this.input.keyboard!.on('keydown-R',()=>this.scene.restart());
-  this.events.once(Phaser.Scenes.Events.SHUTDOWN,()=>this.art.destroy());
+  this.events.once(Phaser.Scenes.Events.SHUTDOWN,()=>{this.art.destroy();this.foes.destroy()});
  }
  hudUpdate(){this.hud?.setText(this.hero.toUpperCase()+'  VIDA '+ '♥'.repeat(Math.max(0,this.hp))+'   MOEDAS '+this.score+'   CHEFE '+Math.max(0,this.bossHp)+'/10')}
  hurt(){if(this.time.now<this.inv||this.won)return;this.inv=this.time.now+1000;this.hp--;this.p.setTint(0xff6688);this.time.delayedCall(250,()=>this.p?.clearTint());this.p.setVelocityY(-280);this.hudUpdate();if(this.hp<=0){this.physics.pause();this.add.text(W/2,H/2,'FIM DE JOGO\nPressione R para reiniciar',{fontSize:'30px',align:'center',color:'#ff94a5'}).setOrigin(.5).setScrollFactor(0)}}
@@ -42,7 +44,7 @@ class City extends Phaser.Scene {
  update(time:number,delta:number){
   if(!this.p?.active)return;
   const bodyForArt=this.p.body as Phaser.Physics.Arcade.Body;
-  this.art.draw(this.p.x,bodyForArt.bottom,this.hero,this.p.flipX,time,bodyForArt.velocity.x,!bodyForArt.blocked.down,time<this.attackUntil,time<this.attackUntil&&this.attackUntil-time>260,time<this.inv);
+  this.art.draw(this.p.x,bodyForArt.bottom,this.hero,this.p.flipX,time,bodyForArt.velocity.x,!bodyForArt.blocked.down,time<this.attackUntil,time<this.attackUntil&&this.attackUntil-time>260,time<this.inv);this.foes.draw(this.enemies,this.boss,this.bossHp,time);
   if(this.hp<=0||this.won)return;
   const body=this.p.body as Phaser.Physics.Arcade.Body;
   const t=(window as any).santaTouch;
