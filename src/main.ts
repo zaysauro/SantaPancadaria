@@ -1,0 +1,47 @@
+import Phaser from 'phaser';
+const W=960,H=540,L=4100;
+type Hero='bruno'|'miyuki';
+class City extends Phaser.Scene {
+ p!:Phaser.Physics.Arcade.Sprite; platforms!:Phaser.Physics.Arcade.StaticGroup; enemies!:Phaser.Physics.Arcade.Group; coins!:Phaser.Physics.Arcade.Group; boss!:Phaser.Physics.Arcade.Sprite; keys!:Record<string,Phaser.Input.Keyboard.Key>; cursors!:Phaser.Types.Input.Keyboard.CursorKeys; hud!:Phaser.GameObjects.Text;
+ hero:Hero='bruno'; hp=5; score=0; bossHp=10; inv=0; attackAt=0; dashAt=0; won=false;
+ constructor(){super('City')}
+ preload(){for(const h of ['bruno','miyuki'])for(const a of ['idle','run','attack'])this.load.image(h+'_'+a,'/assets/'+h+'_'+a+'.png')}
+ create(){
+  this.cameras.main.setBackgroundColor('#0a1023');this.physics.world.setBounds(0,0,L,H);
+  const sky=this.add.graphics().setScrollFactor(.15);for(let i=0;i<52;i++){const x=i*105,ht=135+i*67%165;sky.fillStyle(0x101b38);sky.fillRect(x,H-145-ht,92,ht);sky.fillStyle(0x3d7590,.5);for(let j=0;j<4;j++)sky.fillRect(x+12+j*19,H-115-ht,6,12)}
+  const mid=this.add.graphics().setScrollFactor(.48);for(let i=0;i<34;i++){const x=i*132,ht=110+i*47%120;mid.fillStyle(i%2?0x24213d:0x18283d);mid.fillRect(x,H-95-ht,120,ht);mid.fillStyle(i%3?0xf93d92:0x1de0eb,.75);mid.fillRect(x+15,H-77-ht,75,5)}
+  this.platforms=this.physics.add.staticGroup();
+  const platform=(x:number,y:number,w:number)=>{const o=this.add.rectangle(x,y,w,24,0x28354a).setStrokeStyle(3,0x54b9d6);this.physics.add.existing(o,true);this.platforms.add(o)};
+  platform(L/2,526,L);[[350,404,190],[730,360,190],[1090,415,220],[1490,345,200],[1900,390,230],[2290,350,200],[2700,405,200],[3130,360,230],[3550,405,180]].forEach(v=>platform(v[0],v[1],v[2]));
+  this.coins=this.physics.add.group({allowGravity:false});for(let x=240;x<3700;x+=160){const c=this.add.circle(x,280+x*7%115,10,0xffdc64).setStrokeStyle(3,0xfff5c3);this.physics.add.existing(c);this.coins.add(c)}
+  this.enemies=this.physics.add.group();for(let x=540;x<3500;x+=400){const e=this.add.rectangle(x,440,38,65,x%3?0xb95a68:0x8c65a6).setStrokeStyle(3,0x222039);this.physics.add.existing(e);(e.body as Phaser.Physics.Arcade.Body).setCollideWorldBounds(true).setVelocityX(x%2?60:-60);this.enemies.add(e)}
+  this.p=this.physics.add.sprite(110,420,'bruno_idle').setDisplaySize(72,108).setCollideWorldBounds(true);this.p.setSize(35,80).setOffset(17,20);
+  this.physics.add.collider(this.p,this.platforms);this.physics.add.collider(this.enemies,this.platforms);
+  this.physics.add.overlap(this.p,this.coins,(_p,c)=>{c.destroy();this.score+=10;this.hudUpdate()});
+  this.physics.add.overlap(this.p,this.enemies,()=>this.hurt());
+  this.boss=this.physics.add.sprite(3910,435,'bruno_idle').setTint(0xf65d73).setDisplaySize(100,130).setCollideWorldBounds(true).setImmovable(true);
+  this.physics.add.collider(this.boss,this.platforms);this.physics.add.overlap(this.p,this.boss,()=>this.hurt());
+  this.cameras.main.setBounds(0,0,L,H).startFollow(this.p,true,.08,.08);
+  this.cursors=this.input.keyboard!.createCursorKeys();this.keys=this.input.keyboard!.addKeys('A,D,J,K,SHIFT,T,R') as Record<string,Phaser.Input.Keyboard.Key>;
+  this.hud=this.add.text(18,14,'',{fontFamily:'monospace',fontSize:'19px',color:'#ffffff',stroke:'#090a18',strokeThickness:5}).setScrollFactor(0).setDepth(20);this.hudUpdate();
+  this.add.text(3650,210,'CHEFE DA CIDADE',{fontFamily:'monospace',fontSize:'22px',color:'#ff7b9c'});
+  this.input.keyboard!.on('keydown-T',()=>{this.hero=this.hero==='bruno'?'miyuki':'bruno';this.p.setTexture(this.hero+'_idle');this.hudUpdate()});
+  this.input.keyboard!.on('keydown-R',()=>this.scene.restart());
+ }
+ hudUpdate(){this.hud?.setText(this.hero.toUpperCase()+'  VIDA '+ '♥'.repeat(Math.max(0,this.hp))+'   MOEDAS '+this.score+'   CHEFE '+Math.max(0,this.bossHp)+'/10')}
+ hurt(){if(this.time.now<this.inv||this.won)return;this.inv=this.time.now+1000;this.hp--;this.p.setTint(0xff6688);this.time.delayedCall(250,()=>this.p?.clearTint());this.p.setVelocityY(-280);this.hudUpdate();if(this.hp<=0){this.physics.pause();this.add.text(W/2,H/2,'FIM DE JOGO\nPressione R para reiniciar',{fontSize:'30px',align:'center',color:'#ff94a5'}).setOrigin(.5).setScrollFactor(0)}}
+ attack(special:boolean){if(this.time.now-this.attackAt<(special?1000:220))return;this.attackAt=this.time.now;this.p.setTexture(this.hero+'_attack');this.time.delayedCall(180,()=>{if(this.p?.active)this.p.setTexture(this.hero+'_idle')});
+  const dir=this.p.flipX?-1:1,range=special?190:90,col=this.hero==='bruno'?0x28caff:0xff4db0;
+  const fx=this.add.circle(this.p.x+dir*60,this.p.y-12,special?55:27,col,.45).setStrokeStyle(4,col);this.tweens.add({targets:fx,alpha:0,scale:1.5,duration:190,onComplete:()=>fx.destroy()});
+  this.enemies.getChildren().forEach(o=>{const e=o as Phaser.GameObjects.Rectangle;if(Math.abs(e.x-this.p.x)<range&&Math.abs(e.y-this.p.y)<95&&Math.sign(e.x-this.p.x)===dir){e.destroy();this.score+=25}});
+  if(this.boss.active&&Math.abs(this.boss.x-this.p.x)<range+30&&Math.abs(this.boss.y-this.p.y)<130){this.bossHp-=special?2:1;this.boss.setTintFill(0xffffff);this.time.delayedCall(120,()=>this.boss?.active&&this.boss.setTint(0xf65d73));if(this.bossHp<=0){this.boss.destroy();this.won=true;this.add.text(W/2,H/2,'FASE CONCLUÍDA!\nBruno & Miyuki venceram!',{fontSize:'32px',align:'center',color:'#ffe18c'}).setOrigin(.5).setScrollFactor(0)}}this.hudUpdate()
+ }
+ update(){if(!this.p?.active||this.hp<=0||this.won)return;const body=this.p.body as Phaser.Physics.Arcade.Body,left=this.cursors.left.isDown||this.keys.A.isDown,right=this.cursors.right.isDown||this.keys.D.isDown;
+  if(left){this.p.setVelocityX(this.hero==='miyuki'?-275:-240).setFlipX(true)}else if(right){this.p.setVelocityX(this.hero==='miyuki'?275:240).setFlipX(false)}else this.p.setVelocityX(0);
+  if((Phaser.Input.Keyboard.JustDown(this.cursors.space)||Phaser.Input.Keyboard.JustDown(this.cursors.up))&&body.blocked.down)this.p.setVelocityY(this.hero==='miyuki'?-570:-520);
+  if(Phaser.Input.Keyboard.JustDown(this.keys.SHIFT)&&this.time.now-this.dashAt>850){this.dashAt=this.time.now;this.p.setVelocityX((this.p.flipX?-1:1)*550)}
+  if(Phaser.Input.Keyboard.JustDown(this.keys.J))this.attack(false);if(Phaser.Input.Keyboard.JustDown(this.keys.K))this.attack(true);
+  this.enemies.getChildren().forEach(o=>{const e=o as Phaser.GameObjects.Rectangle,b=e.body as Phaser.Physics.Arcade.Body;if(b.blocked.left)b.setVelocityX(60);if(b.blocked.right)b.setVelocityX(-60);if(Math.abs(e.x-this.p.x)<180)b.setVelocityX(e.x>this.p.x?-75:75)});
+ }
+}
+new Phaser.Game({type:Phaser.AUTO,parent:'game',width:W,height:H,backgroundColor:'#080d1d',pixelArt:true,physics:{default:'arcade',arcade:{gravity:{x:0,y:1200},debug:false}},scene:[City],scale:{mode:Phaser.Scale.FIT,autoCenter:Phaser.Scale.CENTER_BOTH}});
