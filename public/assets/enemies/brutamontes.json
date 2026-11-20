@@ -1,0 +1,733 @@
+{
+"frames": {
+"brutamontes/idle/0": {
+"frame": {
+"x": 2,
+"y": 2,
+"w": 99,
+"h": 217
+},
+"rotated": false,
+"trimmed": false,
+"spriteSourceSize": {
+"x": 0,
+"y": 0,
+"w": 99,
+"h": 217
+},
+"sourceSize": {
+"w": 99,
+"h": 217
+},
+"pivot": {
+"x": 0.3687,
+"y": 1.0
+}
+},
+"brutamontes/idle/1": {
+"frame": {
+"x": 103,
+"y": 2,
+"w": 99,
+"h": 217
+},
+"rotated": false,
+"trimmed": false,
+"spriteSourceSize": {
+"x": 0,
+"y": 0,
+"w": 99,
+"h": 217
+},
+"sourceSize": {
+"w": 99,
+"h": 217
+},
+"pivot": {
+"x": 0.6313,
+"y": 1.0
+}
+},
+"brutamontes/idle/2": {
+"frame": {
+"x": 204,
+"y": 2,
+"w": 96,
+"h": 216
+},
+"rotated": false,
+"trimmed": false,
+"spriteSourceSize": {
+"x": 0,
+"y": 0,
+"w": 96,
+"h": 216
+},
+"sourceSize": {
+"w": 96,
+"h": 216
+},
+"pivot": {
+"x": 0.6302,
+"y": 1.0
+}
+},
+"brutamontes/idle/3": {
+"frame": {
+"x": 302,
+"y": 2,
+"w": 100,
+"h": 216
+},
+"rotated": false,
+"trimmed": false,
+"spriteSourceSize": {
+"x": 0,
+"y": 0,
+"w": 100,
+"h": 216
+},
+"sourceSize": {
+"w": 100,
+"h": 216
+},
+"pivot": {
+"x": 0.635,
+"y": 1.0
+}
+},
+"brutamontes/walk/3": {
+"frame": {
+"x": 506,
+"y": 2,
+"w": 93,
+"h": 184
+},
+"rotated": false,
+"trimmed": false,
+"spriteSourceSize": {
+"x": 0,
+"y": 0,
+"w": 93,
+"h": 184
+},
+"sourceSize": {
+"w": 93,
+"h": 184
+},
+"pivot": {
+"x": 0.672,
+"y": 1.0
+}
+},
+"brutamontes/walk/4": {
+"frame": {
+"x": 601,
+"y": 2,
+"w": 90,
+"h": 183
+},
+"rotated": false,
+"trimmed": false,
+"spriteSourceSize": {
+"x": 0,
+"y": 0,
+"w": 90,
+"h": 183
+},
+"sourceSize": {
+"w": 90,
+"h": 183
+},
+"pivot": {
+"x": 0.7056,
+"y": 1.0
+}
+},
+"brutamontes/walk/0": {
+"frame": {
+"x": 693,
+"y": 2,
+"w": 85,
+"h": 180
+},
+"rotated": false,
+"trimmed": false,
+"spriteSourceSize": {
+"x": 0,
+"y": 0,
+"w": 85,
+"h": 180
+},
+"sourceSize": {
+"w": 85,
+"h": 180
+},
+"pivot": {
+"x": 0.6412,
+"y": 1.0
+}
+},
+"brutamontes/walk/1": {
+"frame": {
+"x": 780,
+"y": 2,
+"w": 86,
+"h": 180
+},
+"rotated": false,
+"trimmed": false,
+"spriteSourceSize": {
+"x": 0,
+"y": 0,
+"w": 86,
+"h": 180
+},
+"sourceSize": {
+"w": 86,
+"h": 180
+},
+"pivot": {
+"x": 0.7035,
+"y": 1.0
+}
+},
+"brutamontes/walk/2": {
+"frame": {
+"x": 868,
+"y": 2,
+"w": 86,
+"h": 180
+},
+"rotated": false,
+"trimmed": false,
+"spriteSourceSize": {
+"x": 0,
+"y": 0,
+"w": 86,
+"h": 180
+},
+"sourceSize": {
+"w": 86,
+"h": 180
+},
+"pivot": {
+"x": 0.6337,
+"y": 1.0
+}
+},
+"brutamontes/run/4": {
+"frame": {
+"x": 956,
+"y": 2,
+"w": 138,
+"h": 169
+},
+"rotated": false,
+"trimmed": false,
+"spriteSourceSize": {
+"x": 0,
+"y": 0,
+"w": 138,
+"h": 169
+},
+"sourceSize": {
+"w": 138,
+"h": 169
+},
+"pivot": {
+"x": 0.8225,
+"y": 1.0
+}
+},
+"brutamontes/run/3": {
+"frame": {
+"x": 1096,
+"y": 2,
+"w": 131,
+"h": 168
+},
+"rotated": false,
+"trimmed": false,
+"spriteSourceSize": {
+"x": 0,
+"y": 0,
+"w": 131,
+"h": 168
+},
+"sourceSize": {
+"w": 131,
+"h": 168
+},
+"pivot": {
+"x": 0.8206,
+"y": 1.0
+}
+},
+"brutamontes/fall/0": {
+"frame": {
+"x": 1229,
+"y": 2,
+"w": 86,
+"h": 166
+},
+"rotated": false,
+"trimmed": false,
+"spriteSourceSize": {
+"x": 0,
+"y": 0,
+"w": 86,
+"h": 166
+},
+"sourceSize": {
+"w": 86,
+"h": 166
+},
+"pivot": {
+"x": 0.4826,
+"y": 1.0
+}
+},
+"brutamontes/run/2": {
+"frame": {
+"x": 1317,
+"y": 2,
+"w": 100,
+"h": 164
+},
+"rotated": false,
+"trimmed": false,
+"spriteSourceSize": {
+"x": 0,
+"y": 0,
+"w": 100,
+"h": 164
+},
+"sourceSize": {
+"w": 100,
+"h": 164
+},
+"pivot": {
+"x": 0.175,
+"y": 1.0
+}
+},
+"brutamontes/punch/0": {
+"frame": {
+"x": 1419,
+"y": 2,
+"w": 111,
+"h": 161
+},
+"rotated": false,
+"trimmed": false,
+"spriteSourceSize": {
+"x": 0,
+"y": 0,
+"w": 111,
+"h": 161
+},
+"sourceSize": {
+"w": 111,
+"h": 161
+},
+"pivot": {
+"x": 0.7252,
+"y": 1.0
+}
+},
+"brutamontes/punch/1": {
+"frame": {
+"x": 1532,
+"y": 2,
+"w": 152,
+"h": 161
+},
+"rotated": false,
+"trimmed": false,
+"spriteSourceSize": {
+"x": 0,
+"y": 0,
+"w": 152,
+"h": 161
+},
+"sourceSize": {
+"w": 152,
+"h": 161
+},
+"pivot": {
+"x": 0.5493,
+"y": 1.0
+}
+},
+"brutamontes/punch/3": {
+"frame": {
+"x": 1686,
+"y": 2,
+"w": 126,
+"h": 161
+},
+"rotated": false,
+"trimmed": false,
+"spriteSourceSize": {
+"x": 0,
+"y": 0,
+"w": 126,
+"h": 161
+},
+"sourceSize": {
+"w": 126,
+"h": 161
+},
+"pivot": {
+"x": 0.75,
+"y": 1.0
+}
+},
+"brutamontes/run/1": {
+"frame": {
+"x": 1814,
+"y": 2,
+"w": 114,
+"h": 160
+},
+"rotated": false,
+"trimmed": false,
+"spriteSourceSize": {
+"x": 0,
+"y": 0,
+"w": 114,
+"h": 160
+},
+"sourceSize": {
+"w": 114,
+"h": 160
+},
+"pivot": {
+"x": 0.1535,
+"y": 1.0
+}
+},
+"brutamontes/punch/2": {
+"frame": {
+"x": 2,
+"y": 221,
+"w": 167,
+"h": 160
+},
+"rotated": false,
+"trimmed": false,
+"spriteSourceSize": {
+"x": 0,
+"y": 0,
+"w": 167,
+"h": 160
+},
+"sourceSize": {
+"w": 167,
+"h": 160
+},
+"pivot": {
+"x": 0.5599,
+"y": 1.0
+}
+},
+"brutamontes/jump/1": {
+"frame": {
+"x": 171,
+"y": 221,
+"w": 78,
+"h": 159
+},
+"rotated": false,
+"trimmed": false,
+"spriteSourceSize": {
+"x": 0,
+"y": 0,
+"w": 78,
+"h": 159
+},
+"sourceSize": {
+"w": 78,
+"h": 159
+},
+"pivot": {
+"x": 0.4167,
+"y": 1.0
+}
+},
+"brutamontes/run/0": {
+"frame": {
+"x": 251,
+"y": 221,
+"w": 123,
+"h": 158
+},
+"rotated": false,
+"trimmed": false,
+"spriteSourceSize": {
+"x": 0,
+"y": 0,
+"w": 123,
+"h": 158
+},
+"sourceSize": {
+"w": 123,
+"h": 158
+},
+"pivot": {
+"x": 0.1341,
+"y": 1.0
+}
+},
+"brutamontes/run/5": {
+"frame": {
+"x": 376,
+"y": 221,
+"w": 151,
+"h": 156
+},
+"rotated": false,
+"trimmed": false,
+"spriteSourceSize": {
+"x": 0,
+"y": 0,
+"w": 151,
+"h": 156
+},
+"sourceSize": {
+"w": 151,
+"h": 156
+},
+"pivot": {
+"x": 0.0894,
+"y": 1.0
+}
+},
+"brutamontes/jump/0": {
+"frame": {
+"x": 529,
+"y": 221,
+"w": 78,
+"h": 152
+},
+"rotated": false,
+"trimmed": false,
+"spriteSourceSize": {
+"x": 0,
+"y": 0,
+"w": 78,
+"h": 152
+},
+"sourceSize": {
+"w": 78,
+"h": 152
+},
+"pivot": {
+"x": 0.2756,
+"y": 1.0
+}
+},
+"brutamontes/heavy/1": {
+"frame": {
+"x": 609,
+"y": 221,
+"w": 124,
+"h": 151
+},
+"rotated": false,
+"trimmed": false,
+"spriteSourceSize": {
+"x": 0,
+"y": 0,
+"w": 124,
+"h": 151
+},
+"sourceSize": {
+"w": 124,
+"h": 151
+},
+"pivot": {
+"x": 0.754,
+"y": 1.0
+}
+},
+"brutamontes/heavy/0": {
+"frame": {
+"x": 987,
+"y": 221,
+"w": 122,
+"h": 148
+},
+"rotated": false,
+"trimmed": false,
+"spriteSourceSize": {
+"x": 0,
+"y": 0,
+"w": 122,
+"h": 148
+},
+"sourceSize": {
+"w": 122,
+"h": 148
+},
+"pivot": {
+"x": 0.7746,
+"y": 1.0
+}
+},
+"brutamontes/knockdown/0": {
+"frame": {
+"x": 1235,
+"y": 221,
+"w": 171,
+"h": 127
+},
+"rotated": false,
+"trimmed": false,
+"spriteSourceSize": {
+"x": 0,
+"y": 0,
+"w": 171,
+"h": 127
+},
+"sourceSize": {
+"w": 171,
+"h": 127
+},
+"pivot": {
+"x": 0.5,
+"y": 0.92
+}
+},
+"brutamontes/crouch/2": {
+"frame": {
+"x": 1681,
+"y": 221,
+"w": 83,
+"h": 116
+},
+"rotated": false,
+"trimmed": false,
+"spriteSourceSize": {
+"x": 0,
+"y": 0,
+"w": 83,
+"h": 116
+},
+"sourceSize": {
+"w": 83,
+"h": 116
+},
+"pivot": {
+"x": 0.5241,
+"y": 1.0
+}
+},
+"brutamontes/crouch/0": {
+"frame": {
+"x": 1766,
+"y": 221,
+"w": 85,
+"h": 110
+},
+"rotated": false,
+"trimmed": false,
+"spriteSourceSize": {
+"x": 0,
+"y": 0,
+"w": 85,
+"h": 110
+},
+"sourceSize": {
+"w": 85,
+"h": 110
+},
+"pivot": {
+"x": 0.5588,
+"y": 1.0
+}
+},
+"brutamontes/crouch/1": {
+"frame": {
+"x": 1853,
+"y": 221,
+"w": 89,
+"h": 109
+},
+"rotated": false,
+"trimmed": false,
+"spriteSourceSize": {
+"x": 0,
+"y": 0,
+"w": 89,
+"h": 109
+},
+"sourceSize": {
+"w": 89,
+"h": 109
+},
+"pivot": {
+"x": 0.5,
+"y": 1.0
+}
+},
+"brutamontes/hit/0": {
+"frame": {
+"x": 1944,
+"y": 221,
+"w": 89,
+"h": 109
+},
+"rotated": false,
+"trimmed": false,
+"spriteSourceSize": {
+"x": 0,
+"y": 0,
+"w": 89,
+"h": 109
+},
+"sourceSize": {
+"w": 89,
+"h": 109
+},
+"pivot": {
+"x": 0.5,
+"y": 1.0
+}
+},
+"brutamontes/lying/0": {
+"frame": {
+"x": 368,
+"y": 383,
+"w": 160,
+"h": 92
+},
+"rotated": false,
+"trimmed": false,
+"spriteSourceSize": {
+"x": 0,
+"y": 0,
+"w": 160,
+"h": 92
+},
+"sourceSize": {
+"w": 160,
+"h": 92
+},
+"pivot": {
+"x": 0.5,
+"y": 0.92
+}
+}
+},
+"meta": {
+"app": "santa-pancadaria sprite_pipeline",
+"image": "brutamontes.png",
+"size": {
+"w": 2048,
+"h": 512
+},
+"scale": "1"
+}
+}

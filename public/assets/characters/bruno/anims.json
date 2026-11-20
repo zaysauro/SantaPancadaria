@@ -1,0 +1,1 @@
+{"idle": 4, "walk": 5, "run": 6, "crouch": 3, "jump_start": 1, "jump": 2, "fall": 1, "punch": 4, "heavy": 2, "special": 5, "hit": 1, "knockdown": 1, "lying": 1, "victory": 2}

@@ -6,12 +6,15 @@
   "scripts": {
     "dev": "vite --host 0.0.0.0",
     "build": "tsc --noEmit && vite build",
-    "preview": "vite preview --host 0.0.0.0"
+    "preview": "vite preview --host 0.0.0.0",
+    "test:e2e": "playwright test",
+    "art": "python3 tools/sprite_export.py && python3 tools/enemy_recolor.py && python3 tools/build_world_art.py"
   },
   "dependencies": {
     "phaser": "^3.90.0"
   },
   "devDependencies": {
+    "@playwright/test": "^1.56.1",
     "typescript": "^5.8.3",
     "vite": "^6.3.0"
   }
