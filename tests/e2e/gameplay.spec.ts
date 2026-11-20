@@ -261,9 +261,11 @@ test.describe('Santa Pancadaria — Fase 1', () => {
     // walk + jump through the level; jump when a pit is close
     const pits = [2840, 4770];
     let last = 0, stuck = 0;
+    const shots: Record<string, number> = { '23_avenida': 2300, '24_becos': 4350, '28_becos_plataformas': 5000 };
     for (let i = 0; i < 220; i++) {
       const s = await snapshot(page);
       if (s.x > 6000) break;
+      for (const [name, atX] of Object.entries(shots)) if (s.x > atX) { delete shots[name]; await page.keyboard.up('KeyD'); await page.waitForTimeout(350); await page.screenshot(SHOT(name)); }
       const nearPit = pits.some(p => s.x > p - 90 && s.x < p - 10);
       await page.keyboard.down('KeyD');
       if (nearPit && Math.abs(s.y - GROUND) < 3) { await page.keyboard.down('Space'); await page.waitForTimeout(520); await page.keyboard.up('Space'); }
@@ -271,8 +273,6 @@ test.describe('Santa Pancadaria — Fase 1', () => {
       if (s.x - last < 5) stuck++; else stuck = 0;
       if (stuck > 6) { await page.keyboard.down('Space'); await page.waitForTimeout(250); await page.keyboard.up('Space'); stuck = 0; }
       last = s.x;
-      if (i === 40) await page.screenshot(SHOT('23_avenida'));
-      if (i === 100) await page.screenshot(SHOT('24_becos'));
     }
     await page.keyboard.up('KeyD');
     const s = await snapshot(page);
