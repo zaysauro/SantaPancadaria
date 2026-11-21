@@ -71,4 +71,7 @@ Playwright, `tests/e2e/gameplay.spec.ts` (22 testes) contra o servidor de desenv
 
 ## 6. Publicação
 
-(Preenchido após a verificação do deploy — ver final do arquivo.)
+- Commit publicado: `97a425d` em `main` ("feat: rebuild as a five-stage beat 'em up with depth movement"), mesclado por fast-forward a partir de `feat/stage-one-complete`.
+- Deployment Vercel: `dpl_2f5HjWDqWn652np8dTjsButAo6sn`, target production, estado READY, `githubCommitSha = 97a425d…`, aliases https://santa-pancadaria.vercel.app e https://santa-pancadaria-bruno-02a0.vercel.app. Mesmo projeto Vercel de sempre (`santa-pancadaria`, integração Git com `zaysauro/SantaPancadaria`, branch de produção `main`); nenhum projeto novo foi criado.
+- Verificação na URL pública: o HTML referencia `assets/index-CxJoXphH.js`, o mesmo hash do build local; `stages/metro/front.png`, `enemies/comandante.json` e `props/props.png` respondem 200; a suíte Playwright completa (22 testes) rodou com `BASE_URL=https://santa-pancadaria.vercel.app` e passou 22/22; a fase 4 foi aberta no navegador interno a partir da URL pública (`?stage=4&hero=miyuki`).
+- Este relatório e o README foram adicionados em um commit posterior apenas de documentação, que gera um deploy idêntico em código.
