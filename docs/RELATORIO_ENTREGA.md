@@ -1,71 +1,74 @@
-# Relatório técnico de entrega — Santa Pancadaria, Fase 1 (Cidade Neon)
+# Relatório técnico de entrega — Santa Pancadaria (beat 'em up, 5 fases)
 
 Data: 20/11/2026 · Branch: `feat/stage-one-complete` (mesclado em `main`) · Produção: https://santa-pancadaria.vercel.app
 
-## 1. Auditoria do projeto anterior
+## 1. Auditoria e decisão de arquitetura
 
-O repositório continha um protótipo de 117 linhas em um único `src/main.ts`: inimigos e plataformas como retângulos, duas spritesheets de 64×72 px com apenas 7 quadros por personagem (recorte automático com resíduo do xadrez), fundo com prédios em retângulos, sem `vite.config`, sem `vercel.json` (o preset "Other" da Vercel servia a pasta `public`), sem testes. Ferramentas antigas em `tools/` tratavam de uma modificação de ROM CPS-1 que nunca saiu do planejamento (`docs/MOD_ARCADE.md`).
+A versão anterior (entregue mais cedo no mesmo dia) era um jogo de plataforma com física Arcade: saltos entre plataformas suspensas, buracos e checkpoints. Sistemas aproveitados sem mudança: pipeline de sprites, atlases de Bruno e Miyuki, retratos, gerenciador de entrada, áudio procedural, efeitos, menu, HUD base, testes Playwright e a configuração Vite/Vercel. Sistemas substituídos: física Arcade (trocada por cinemática própria em x/profundidade/altura), cena da fase, construtor de cidade, dados de nível, inimigos, chefe e checkpoints.
 
-Decisão: reconstruir o jogo inteiro sobre Phaser 3.90 + TypeScript + Vite, preservando o histórico do Git, as referências aprovadas e a identidade do projeto. O código antigo foi removido (não havia sistema aproveitável além da ideia de controles por toque).
+Pesquisa nos repositórios indicados (código lido, nada copiado): **Sidewalk Kings** (Godot; `Actor.gd` com x = rua, y = profundidade, `z_height` com gravidade; `Hitbox.gd` com `lane_tolerance` e faixa de altura; `EnemyDirector.gd` com 2 vagas de ataque; janelas de cancelamento só após acerto) — sem arquivo de licença, usado apenas como referência; **Quiver template-beat-em-up** (MIT; estados de ação/IA, `QuiverAttackData` com knockback e ângulo de lançamento, bloqueio de área); **OpenBOR** (BSD; `s_hitbox`/`s_attack` por quadro com profundidade); **BATMAN: Streets of Gotham** (MIT; Phaser + Vite, níveis em JSON). Dessas leituras vieram: a faixa de tolerância de profundidade (26 px), o teste de altura separado do plano, a disciplina de vagas de ataque, o cancelamento após acerto e a direção de ondas com limite de inimigos em tela.
 
 ## 2. O que foi implementado
 
-**Pipeline de sprites (`tools/`)** — `sprite_pipeline.py` detecta os níveis do xadrez de cada folha, classifica o fundo por croma/luminância, preenche a partir das bordas (protege cabelo preto, óculos e camiseta branca), remove túneis finos, rótulos e resíduos, agrupa componentes em quadros e gera imagens de depuração. `sprite_export.py` mapeia cada quadro para uma animação por coordenada na folha, normaliza a escala (altura em pé = 180 px), calcula o pivô nos pés por quadro e empacota atlases JSON hash com `pivot` lido pelo Phaser. `enemy_recolor.py` deriva quatro inimigos e o chefe por troca de paleta em HSV (técnica clássica de arcade), limitada por região (boné/cabelo só na cabeça). `build_world_art.py` gera o cenário ilustrado em camadas, tiles, objetos de rua, moedas e efeitos. `pngopt.py` quantiza todos os PNGs (1,8 MB de assets no total).
+**Movimentação de beat 'em up** — `Fighter` guarda `x`, `z` (profundidade, também a ordem de desenho) e `h` (altura, com gravidade própria). Oito direções com aceleração e desaceleração, velocidade vertical a 62% da horizontal, faixa da rua de 352 a 512 px, sombra que encolhe no pulo, ordenação por profundidade automática (sprite.depth = z). Pulo é ação de combate; não há plataformas nem buracos.
 
-**Gameplay (`src/game`)** — corpo físico invisível separado do sprite (`Fighter`), que é reancorado nos pés a cada frame; aceleração/atrito, corrida por velocidade, pulo com altura variável, buffer e coyote time, aterrissagem, dash com i-frames, rastro e cooldown; combo de três golpes com janelas de startup/ativo/recuperação, finalizador pesado, golpe aéreo, especial com custo de energia (Bruno: onda de choque azul; Miyuki: crescente rosa como projétil), barra de energia que cresce ao acertar; troca de personagem com preservação de posição e corpo; dano com knockback, hitstun, knockdown, invulnerabilidade piscante, hitstop e shake de câmera.
+**Combate** — golpes com startup/ativo/recuperação; o acerto exige sobreposição em x, |Δprofundidade| ≤ 26 e faixa de altura compatível (pular por cima de ondas de choque funciona). Combo de três golpes com cancelamento antecipado após acerto, golpe de investida (correndo + J), golpe aéreo, especial com energia (onda azul do Bruno, crescente rosa da Miyuki), esquiva com i-frames, knockback, atordoamento, queda, levantar, invulnerabilidade piscante, hitstop (congelamento do loop) e shake moderado. **Armas**: cano, taco, garrafa e placa no chão ou saídas de objetos; J pega, J balança (alcance e dano próprios, durabilidade), K arremessa (projétil giratório; garrafa estilhaça). Inimigos "Armado" carregam cano e o deixam cair ao morrer.
 
-**Inimigos e chefe** — Capanga (corpo a corpo), Ligeira (rápida, chutes), Brutamontes (lento, blindado, golpe pesado), Atirador (mantém distância, arremessa garrafas em arco). Máquina de estados patrulha → perseguição → ataque → dano → knockdown → levantar → morte com moedas. DOM NEON: entrada, provocação, três fases por vida (socos e pancadas; + dash neon e tiro triplo; enfurecido com ondas de choque no chão), janela de recuperação após cada ataque, stagger só com golpes pesados, derrota em câmera lenta.
+**Inimigos e IA** — Capanga, Ligeira (rápida), Brutamontes (blindado), Atirador (mantém distância, arremessa garrafas), Armado (cano), Capitão Roxo (mini-chefe com barra). O `ArenaDirector` concede no máximo duas vagas de ataque; quem não tem vaga circula, flanqueia pelo outro lado ou espera; separação evita empilhamento; ataques só quando alinhados na faixa.
 
-**Fase 1 — Cidade Neon** — 7 800 px em cinco trechos (Centro, Avenida Neon, Becos com muros de tijolo, Área do Chefe com portões, Saída), 16 plataformas (passarelas neon e beirais), dois buracos sinalizados, 92 moedas, corações e células de energia, placas-tutorial, três checkpoints com bandeiras, arena do chefe com bloqueio da câmera, saída e resumo de vitória (pontuação, moedas, inimigos, tempo, bônus).
+**Chefes (5)** — motor orientado a dados (`BossConfig.ts`): tabela de golpes ponderada por distância (perto/médio/longe) e por fase de vida, com velocidade e cooldown por fase. Dom Neon (soco, pancada, dash, tiro, tiro triplo, ondas de choque), Ferrugem (arremesso de tambores, investidas, ondas), Faísca (chutes rápidos, dashes, arremesso de placas; na fase do metrô o trem passa e pune quem fica na borda), MC Blitz (chama capangas, tiros em leque), Comandante (duas etapas com barra cheia na segunda, tinta vermelha, ondas, leque e capangas armados). Todo ataque tem janela de recuperação; golpes pesados e dano acumulado causam stagger.
 
-**Cenário** — céu com lua e nuvens, skyline distante com torre, fachadas com janelas acesas, letreiros neon em português (BAR DO ZÉ, PASTEL, AÇAÍ, KARAOKÊ…), toldos, caixas d'água, antenas e outdoors; muros de tijolo com grafites nos becos; postes com luz pulsante, carros estacionados e em movimento, lixeiras, caçambas, hidrantes, cones, cabines, pontos de ônibus, poças refletivas; chuva em partículas, névoa neon pulsante e relâmpagos ocasionais; parallax em três planos.
+**Cinco fases** (`StageDefs.ts`), cada uma com 5–6 ondas, mini-chefe a partir da fase 2, 20–30 props, 10–18 destrutíveis, moedas, comida, energia, vidas extras e armas, eventos próprios (chuva, vapor e faíscas, trem, festa de luzes, alarme) e chefe no fim. Cenário por tema gerado em `build_stage_art.py`: céu, skyline em parallax, parede de fachadas (lojas, galpões corrugados, estação azulejada, bares com telões, painéis blindados com câmeras e bandeiras), piso texturizado (asfalto, concreto, azulejos, paralelepípedo, grade metálica) e, no metrô, trilhos em primeiro plano.
 
-**Interface e controles** — HUD arcade com retrato, nome, vida segmentada, energia com marca do custo do especial, moedas, pontuação, cronômetro, barra do chefe com fases, faixas de trecho e avisos; botão de som; controles de toque multi-ponto (◀ ▶ deslizáveis, PULAR, GOLPE, ESPEC., DASH, TROCAR) que soltam em `pointerup`/`pointerout`/perda de foco; largura lógica adaptativa (960–1280) para telefones largos, com relayout; aviso para girar o aparelho em retrato; teclado A/D/setas, ESPAÇO, SHIFT, J, K, T, R, M.
+**Objetos e itens** — 17 tipos de destrutíveis (`Destructible.ts`) com flash, tremor, destroços, estilhaços e drops; pastel, coxinha, açaí, pizza, refrigerante, coração, energia e 1UP; moedas com rotação.
 
-**Áudio** — `AudioManager` sintetiza todos os efeitos e três trilhas (cidade, chefe, vitória) com WebAudio; inicia só após gesto do usuário; volume e mudo persistidos.
+**Interface** — HUD com retrato, nome, vidas, vida, especial com marca de custo, arma na mão, moedas, pontuação, tempo, indicador FASE n/5, barra do chefe com cor por fase/etapa, faixa de abertura de fase, avisos, seta GO; tela inicial com seleção de herói e de fase (fases desbloqueadas ficam salvas), pausa (continuar, som, reiniciar, menu), game over com contagem de continue, placar entre fases com bônus de tempo e vidas, final com créditos. Celular: joystick virtual de 8 direções que segue o próprio toque, botões GOLPE/ESPEC./PULAR/ESQUIVA/TROCAR/pausa, largura lógica adaptativa até 1280 px, aviso para girar em retrato.
+
+**Áudio** — 7 trilhas sintetizadas (cidade, industrial, metrô, festa, fortaleza, chefe, vitória) e 27 efeitos (golpes, impactos, quebra, arremesso, trem, alarme, comida, 1UP, fase concluída…).
 
 ## 3. Artes utilizadas
 
-- `art/reference/01_character_select_sheet.webp` — retratos de Bruno e Miyuki para o HUD, menu e tela de vitória.
-- `art/reference/02_bruno_sprite_sheet.webp` — idle (4), andar (5), correr (6), agachar (3), pulo (4), soco (4), especial (5).
-- `art/reference/03_miyuki_sprite_sheet.webp` — idle (4), andar (7), correr (3), pulo (3), soco (3), chute (5), dano (3), queda/derrota (4), levantar, vitória (2), efeitos.
+- Referências aprovadas: `art/reference/01…03` (retratos, Bruno, Miyuki). Nenhuma roupa foi alterada.
+- Inimigos e chefes: trocas de paleta dos atlases dos heróis (11 variantes) — não havia arte de inimigos; é a técnica clássica de arcade e mantém as animações completas.
+- Cenários, objetos, itens, destroços: procedurais em PIL (originais), quantizados para 256 cores. Total de assets: ~3 MB.
 
-Limites honestos das referências: a folha do Bruno não tem chute, reação a dano, queda nem vitória. Soluções: reação a dano usa o quadro agachado; queda/deitado usam o quadro do pulo rotacionado; vitória usa a pose final do especial; o "Ataque 2" do Bruno é o golpe pesado da folha de especial. O especial da Miyuki na folha tem o xadrez visível dentro do efeito rosa translúcido, então o jogo usa os quadros de chute com um crescente de energia como projétil. Inimigos e chefe são trocas de paleta dos heróis porque não havia arte de inimigos.
+Limites honestos: a folha do Bruno não tem chute, dano e queda próprios (usa agachamento, quadros de pulo rotacionados e a pose do especial); o especial da Miyuki usa os quadros de chute mais um projétil porque o efeito da folha tinha o xadrez dentro; inimigos e chefes compartilham a silhueta dos heróis.
 
 ## 4. Testes executados
 
-Suíte Playwright (`tests/e2e/gameplay.spec.ts`, 16 testes) executada contra o servidor de desenvolvimento, contra o build de produção (`vite preview`) e contra a URL publicada:
+`tsc --noEmit` sem erros; `vite build` OK (jogo 123 KB / 35 KB gzip; Phaser 1,48 MB / 338 KB gzip).
 
-1. Menu carrega; fase inicia com Bruno em `idle`, pés no chão (bbox do sprite ≤ 6 px do piso).
-2. Andar → correr (vx > 250), parar por atrito, pular (vy < −200), aterrissar.
-3. Dash: velocidade > 500, duração limitada, cooldown respeitado.
-4. Combo: soco, soco, golpe pesado; nunca fica preso na pose.
-5. Especial consome energia; sem energia, usa o golpe alternativo.
-6. Troca T: Miyuki no mesmo x/y, animações de andar/correr/soco/chute/pulo/especial.
-7. Moedas coletadas e pontuação.
-8. Inimigo derrotado por golpes reais; jogador perde vida ao ser atingido.
-9. Checkpoint alcançado; morte → tela "VOCÊ CAIU" → continuar no checkpoint com vida cheia.
-10. Chefe: entrada, barra de vida, derrota, saída e tela de vitória.
-11. Fase inteira percorrível a pé até a arena (buracos transponíveis).
-12. Áudio procedural toca 12 efeitos e música sem erros.
-13. iPhone paisagem (844×390, toque): controles aparecem, botão ▶ move e solta sem travar, PULAR pula, canvas ocupa a largura.
-14–16. 1920×1080, 1366×768, 667×375: canvas ajustado sem corte.
+Playwright, `tests/e2e/gameplay.spec.ts` (22 testes) contra o servidor de desenvolvimento, o build de produção (`vite preview`) e a URL publicada (ver seção 6):
 
-Resultado: 16/16 passando no build de produção (ver seção 6 para a URL publicada). Também: `tsc --noEmit` sem erros, `vite build` ok (Phaser 1,48 MB / 338 KB gzip; jogo 87 KB / 26 KB gzip).
+1. Menu → fase 1; Bruno em `idle`, altura 0, pés na linha da profundidade.
+2. Movimento em 8 direções: corrida (vx > 220), parada por atrito, profundidade limitada à rua (352–512), diagonal mantém animação.
+3. Pulo com altura, aterrissagem; esquiva com velocidade > 500 e cooldown.
+4. Combo J-J-J termina no golpe pesado; nunca fica preso; especial consome energia; golpe de investida ao correr.
+5. Troca T preserva x e profundidade; Miyuki anda, chuta (3º golpe), especial.
+6. Moedas coletadas na rua.
+7. Caixa grande quebra em ~8 golpes, solta taco; arma é pega com J, balançada (estado attack) e arremessada com K.
+8. Onda: arena trava, inimigos aparecem, no máximo 2 com vaga de ataque ao mesmo tempo, jogador perde vida, derrotá-los libera o GO e pontua.
+9. Vidas: morrer renasce no lugar com vida cheia; última vida → GAME OVER → R continua com 3 vidas.
+10. Pausa (P) pausa a cena e retoma.
+11. Chefe da fase 1: entrada, barra, luta real com golpes, derrota, tela de fase concluída, ENTER leva à fase 2 com a mesma heroína.
+12–15. Fases 2, 3, 4 e 5 carregam com seus temas, a primeira onda trava a arena, o chefe de cada fase entra e luta.
+16. Comandante: primeira barra zerada → segunda etapa com barra cheia; derrota → fase concluída → final.
+17. Metrô: ficar na borda da plataforma durante a passagem do trem causa dano.
+18. Áudio: 19 efeitos e 7 trilhas sem erros.
+19. iPhone paisagem emulado: joystick move em x e profundidade, solta sem travar, PULAR e GOLPE funcionam.
+20–22. 1920×1080, 1366×768, 667×375 sem corte do canvas.
 
-Screenshots reais em `art/screenshots/` (menu, idle/andar/correr/pular/dash/soco/pesado/especial do Bruno; idle/andar/soco/chute/pulo/especial da Miyuki; combate, dano, game over, chefe, vitória, avenida, becos, iPhone, resoluções).
+`tests/e2e/demo.spec.ts` (5 testes com gravação) produziu os vídeos em `art/videos/`: Bruno andando e lutando, Miyuki andando e lutando (com especial), objetos destruídos e arma, luta contra chefe (Faísca), transição entre fases. Screenshots reais das cinco fases, chefes, HUD, mobile e telas em `art/screenshots/`.
 
-## 5. Problemas que permanecem / não realizados
+## 5. Limitações reais
 
-- Não foi testado em um iPhone físico: o teste mobile usa emulação do Chromium (toque, user-agent e viewport de iPhone). Safari iOS real não foi exercitado.
-- Inimigos e chefe são variações de paleta dos heróis; arte própria exigiria novas referências.
-- Bruno não tem quadros originais de chute, dano e queda (ver seção 3).
-- Música e efeitos são sintetizados; não há trilha composta.
-- Remapeamento de teclas não tem interface (as teclas ficam centralizadas em `InputManager`).
+- Teste mobile por emulação (Chromium com toque, UA e viewport de iPhone); não houve aparelho físico.
+- Inimigos e chefes são variações de paleta dos heróis; arte própria exigiria novas referências.
+- Cenários e objetos são procedurais (sem ilustração à mão); ricos em elementos, mas com acabamento geométrico-estilizado.
+- Não há agarrões/arremessos de inimigos nem bloqueio; a "interrupção" é o hitstun e a esquiva.
+- Música e efeitos são sintetizados, sem trilha composta.
+- Sem salvamento de progresso além do desbloqueio de fases.
 
 ## 6. Publicação
 
-- Commit do jogo publicado: `519f0aca675725b20b1d7024efdf4cfbde106562` (`main`, "test: capture stage segment screenshots by position", que inclui o commit principal `0bc7a3d feat: rebuild Santa Pancadaria stage one as a complete Phaser game`).
-- Deployment Vercel: `dpl_3qTE5Tp4NirYEyxFS2qULQ5zsxHm`, target production, status READY (build 18 s), aliases https://santa-pancadaria.vercel.app e https://santa-pancadaria-bruno-02a0.vercel.app. Metadados do deploy confirmam `githubCommitSha = 519f0ac…`, ref `main`.
-- Validação da versão publicada: o HTML em produção referencia `assets/index-DRHyOSYq.js`, o mesmo hash do build local; atlases, cenário, itens e retratos respondem 200; a suíte Playwright completa (16 testes) foi executada com `BASE_URL=https://santa-pancadaria.vercel.app` e passou 16/16; o menu foi aberto no navegador interno a partir da URL pública.
-- Este relatório foi adicionado em um commit posterior (somente documentação), que gera um novo deploy idêntico em código.
+(Preenchido após a verificação do deploy — ver final do arquivo.)

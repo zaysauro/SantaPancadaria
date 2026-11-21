@@ -51,13 +51,34 @@ export class Effects {
     this.scene.tweens.add({ targets: t, y: y - 48, alpha: 0, duration: 800, ease: 'Cubic.Out', onComplete: () => t.destroy() });
   }
 
+  /** Freezes gameplay for a few ms on impact. The stage scene honours `freezeUntil`. */
+  freezeUntil = 0;
   hitstop(ms: number) {
     if (ms <= 0) return;
-    const scene = this.scene;
-    scene.physics.world.timeScale = 1; // placeholder; we pause the world briefly
-    scene.physics.world.pause();
-    scene.anims.pauseAll();
-    window.setTimeout(() => { if (scene.sys.isActive()) { scene.physics.world.resume(); scene.anims.resumeAll(); } }, ms);
+    this.freezeUntil = Math.max(this.freezeUntil, performance.now() + ms);
+    this.scene.anims.pauseAll();
+    window.setTimeout(() => { if (this.scene.sys.isActive() && performance.now() >= this.freezeUntil - 1) this.scene.anims.resumeAll(); }, ms);
+  }
+  get frozen() { return performance.now() < this.freezeUntil; }
+
+  /** Debris chunks for broken props. */
+  debris(x: number, y: number, tint: number, dir: number, shards = false) {
+    for (let i = 0; i < 7; i++) {
+      const frame = shards && i % 2 ? `shard_${i % 2}` : `debris_${i % 4}`;
+      const tex = shards && i % 2 ? 'items' : 'props';
+      const d = this.scene.add.image(x, y, tex, frame).setDepth(DEPTH.fx).setTint(shards && i % 2 ? 0xffffff : tint).setScale(Phaser.Math.FloatBetween(0.8, 1.4));
+      const vx = dir * Phaser.Math.Between(40, 180) + Phaser.Math.Between(-80, 80), vy = -Phaser.Math.Between(160, 340);
+      const ground = y + Phaser.Math.Between(10, 60);
+      this.scene.tweens.add({ targets: d, x: x + vx * 0.6, angle: Phaser.Math.Between(-360, 360), duration: 600, ease: 'Linear' });
+      this.scene.tweens.add({ targets: d, y: { value: ground, ease: 'Bounce.Out' }, duration: 600, onStart: () => this.scene.tweens.add({ targets: d, y: y + vy * 0.25, duration: 180, yoyo: true, ease: 'Quad.Out' }) });
+      this.scene.tweens.add({ targets: d, alpha: 0, delay: 900, duration: 400, onComplete: () => d.destroy() });
+    }
+  }
+  shards(x: number, y: number) {
+    for (let i = 0; i < 6; i++) {
+      const d = this.scene.add.image(x, y, 'items', `shard_${i % 2}`).setDepth(DEPTH.fx).setScale(Phaser.Math.FloatBetween(0.7, 1.2));
+      this.scene.tweens.add({ targets: d, x: x + Phaser.Math.Between(-60, 60), y: y + Phaser.Math.Between(10, 50), angle: Phaser.Math.Between(-300, 300), alpha: 0, duration: 500, ease: 'Quad.Out', onComplete: () => d.destroy() });
+    }
   }
 
   shake(intensity = 0.004, duration = 120) { this.scene.cameras.main.shake(duration, intensity); }

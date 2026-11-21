@@ -1,12 +1,11 @@
-import Phaser from 'phaser';
 import type { AttackDef } from '../config/CharacterStats';
 import type { Fighter } from '../entities/Fighter';
-import { worldHitbox, bodyRect } from './Hitbox';
+import { strikeVolume, volumeHits, type Hittable } from './Hitbox';
 
 export interface HitInfo {
   damage: number;
   knockback: number;
-  launch: number;
+  launch: number;       // upward impulse in the h axis (positive = up)
   heavy: boolean;
   dir: number;          // +1 pushes target to the right
   hitstop: number;
@@ -21,40 +20,38 @@ export interface CombatHost {
 }
 
 /**
- * Resolves active attack windows against hurtboxes. Each target can only be hit
- * once per attack instance (tracked by the caller's `hitSet`).
+ * Resolves active attack windows against hurt volumes in the (x, depth, height)
+ * space of the street. Each target is hit once per attack instance.
  */
 export class DamageSystem {
   constructor(private host: CombatHost) {}
 
-  resolve(attacker: Fighter, def: AttackDef, targets: Iterable<Fighter>, hitSet: Set<Fighter>, dmgMul = 1): number {
-    const rect = worldHitbox(attacker.feetX, attacker.feetY, attacker.facing, def.box);
+  resolve(attacker: Fighter, def: AttackDef, targets: Iterable<Hittable>, hitSet: Set<Hittable>, dmgMul = 1, reachBonus = 0): number {
+    const box = reachBonus ? { ...def.box, w: def.box.w + reachBonus } : def.box;
+    const vol = strikeVolume(attacker.x, attacker.z, attacker.h, attacker.facing, box);
     let hits = 0;
     for (const t of targets) {
-      if (t === attacker || hitSet.has(t) || !t.alive || t.invulnerable) continue;
-      const br = bodyRect(t.body);
-      if (!Phaser.Geom.Intersects.RectangleToRectangle(rect, br)) continue;
+      if ((t as unknown) === attacker || hitSet.has(t) || !t.alive || t.invulnerable) continue;
+      if (!volumeHits(vol, t)) continue;
       hitSet.add(t);
-      const inter = Phaser.Geom.Rectangle.Intersection(rect, br);
-      const point = { x: inter.centerX, y: inter.centerY };
+      const px = attacker.facing > 0 ? Math.min(vol.x1, t.x + t.bodyW / 2) - 10 : Math.max(vol.x0, t.x - t.bodyW / 2) + 10;
+      const point = { x: px, y: t.z - (t.h + Math.min(t.bodyH * 0.7, (vol.hLo + vol.hHi) / 2 - t.h)) };
       const info: HitInfo = {
         damage: Math.round(def.damage * dmgMul), knockback: def.knockback, launch: def.launch, heavy: !!def.heavy,
         dir: attacker.facing, hitstop: def.hitstop ?? 0, source: attacker, sfx: def.sfx, point,
       };
-      const landed = t.takeHit(info);
-      if (!landed) continue;
+      if (!t.takeHit(info)) continue;
       hits++;
       attacker.onHitLanded(def, t);
       this.host.effects.spark(point.x, point.y, attacker.side === 'player' ? attacker.color : 0xffb060, def.heavy ? 1.4 : 1);
       this.host.audio.play('hit');
-      if (def.heavy) { this.host.effects.shake(0.006, 140); }
+      if (def.heavy) this.host.effects.shake(0.005, 120);
       if (info.hitstop > 0) this.host.effects.hitstop(info.hitstop);
     }
     return hits;
   }
 
-  /** Direct hit from a projectile or environmental source. */
-  applyDirect(target: Fighter, info: HitInfo) {
+  applyDirect(target: Hittable, info: HitInfo) {
     if (!target.alive || target.invulnerable) return false;
     const ok = target.takeHit(info);
     if (ok) { this.host.effects.spark(info.point.x, info.point.y, 0xffb060, 1); this.host.audio.play('hit'); }

@@ -106,13 +106,55 @@ ENEMIES = {
 MIY_SHIRT = (0, 360, 0.0, 0.62, 1.0)      # bright low-sat (white tee, sneakers)
 MIY_SHORTS = (200, 250, 0.25, 0.08, 0.7)
 MIY_HAIR = (0, 360, 0.0, 0.0, 0.30)
+# Armed thug: teal jacket, dark pants, grey cap (carries a pipe in-game)
+ENEMIES['armado'] = dict(src='bruno', rules=[
+    dict(sel=SKIN, hue=26, smul=0.9, vmul=0.85),
+    dict(sel=HOODIE, hue=182, smul=0.7, vmul=0.7),
+    dict(sel=JEANS, hue=0, smul=0.0, vmul=0.6),
+    dict(sel=CAP, top=0.2, tint=(140, 140, 150, 0.5)),
+])
+# Elite bruiser (mini-boss): purple/black, gold cap
+ENEMIES['elite'] = dict(src='bruno', rules=[
+    dict(sel=SKIN, hue=20, smul=1.2, vmul=0.7),
+    dict(sel=HOODIE, hue=290, smul=0.9, vmul=0.6),
+    dict(sel=JEANS, hue=0, smul=0.0, vmul=0.45),
+    dict(sel=CAP, top=0.2, tint=(255, 200, 60, 0.55)),
+])
+# Stage 2 boss FERRUGEM: rust orange, grey pants, black cap
+ENEMIES['ferrugem'] = dict(src='bruno', rules=[
+    dict(sel=SKIN, hue=24, smul=1.1, vmul=0.8),
+    dict(sel=HOODIE, hue=22, smul=1.1, vmul=0.95),
+    dict(sel=JEANS, hue=0, smul=0.0, vmul=1.3),
+    dict(sel=CAP, top=0.2, tint=(20, 20, 20, 0.5)),
+])
+# Stage 4 boss MC BLITZ: white/gold jacket, purple pants, white cap
+ENEMIES['mcblitz'] = dict(src='bruno', rules=[
+    dict(sel=SKIN, hue=28, smul=0.85, vmul=1.0),
+    dict(sel=HOODIE, hue=48, smul=0.55, vmul=1.5),
+    dict(sel=JEANS, hue=280, smul=1.2, vmul=1.3),
+    dict(sel=CAP, top=0.2, tint=(250, 250, 255, 0.6)),
+])
+# Stage 5 boss COMANDANTE: black/red armour look, red cap
+ENEMIES['comandante'] = dict(src='bruno', rules=[
+    dict(sel=SKIN, hue=22, smul=0.6, vmul=1.05),
+    dict(sel=HOODIE, hue=0, smul=0.3, vmul=0.35),
+    dict(sel=JEANS, hue=0, smul=1.6, vmul=0.9),
+    dict(sel=CAP, top=0.2, tint=(220, 30, 40, 0.6)),
+])
 ENEMIES['ligeira'] = dict(src='miyuki', rules=[
     dict(sel=MIY_SHIRT, smax=0.16, hue=282, sabs=0.55, vmul=0.8),
     dict(sel=MIY_SHORTS, hue=0, smul=0.0, vmul=0.55),
     dict(sel=MIY_HAIR, smax=0.55, top=0.42, tint=(200, 80, 30, 0.62)),
 ])
 
-KEEP = ['idle', 'walk', 'run', 'punch', 'heavy', 'kick', 'hit', 'knockdown', 'lying', 'crouch', 'jump', 'fall']
+# Stage 3 boss FAÍSCA: electric blue hair, yellow top, black shorts
+ENEMIES['faisca'] = dict(src='miyuki', rules=[
+    dict(sel=MIY_SHIRT, smax=0.16, hue=52, sabs=0.8, vmul=1.0),
+    dict(sel=MIY_SHORTS, hue=0, smul=0.0, vmul=0.4),
+    dict(sel=MIY_HAIR, smax=0.55, top=0.42, tint=(40, 160, 255, 0.7)),
+])
+
+KEEP = ['idle', 'walk', 'run', 'punch', 'heavy', 'kick', 'hit', 'knockdown', 'lying', 'crouch', 'jump', 'fall', 'special', 'victory', 'getup']
 
 def build(name):
     cfg = ENEMIES[name]
@@ -149,7 +191,7 @@ def build(name):
 def preview():
     from PIL import ImageDraw
     names = list(ENEMIES)
-    im = Image.new('RGB', (len(names) * 170 + 170, 420), (20, 24, 44))
+    im = Image.new('RGB', (len(names) * 150 + 150, 300), (20, 24, 44))
     d = ImageDraw.Draw(im)
     srcs = {}
     for i, n in enumerate(['bruno'] + names):
@@ -160,8 +202,8 @@ def preview():
             key = f'{n}/idle/0'
         f = data['frames'][key]['frame']
         crop = a.crop((f['x'], f['y'], f['x'] + f['w'], f['y'] + f['h']))
-        im.paste(crop, (20 + i * 170, 60), crop)
-        d.text((20 + i * 170, 30), n, fill=(255, 220, 120))
+        im.paste(crop, (10 + i * 150, 60), crop)
+        d.text((10 + i * 150, 30), n, fill=(255, 220, 120))
     im.save(ROOT / 'art' / 'work' / 'preview_enemies.png')
 
 if __name__ == '__main__':

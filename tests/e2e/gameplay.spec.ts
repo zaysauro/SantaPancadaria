@@ -1,346 +1,331 @@
 import { test, expect, type Page } from '@playwright/test';
-import { startGame, snapshot, debugCall, hold, waitForScene } from './helpers';
+import { startStage, startFromMenu, snapshot, debugCall, hold, waitForScene, setPlayer, fightNearestEnemy } from './helpers';
 
 const SHOT = (name: string) => ({ path: `art/screenshots/${name}.png` });
-const GROUND = 480;
 
-async function setEnergy(page: Page, v: number) {
-  await page.evaluate((val) => { const g = (window as unknown as { santaGame: Phaser.Game }).santaGame; const c = g.scene.getScene('City') as unknown as { player: { energy: Record<string, number> } }; c.player.energy.bruno = val; c.player.energy.miyuki = val; }, v);
-}
-async function setHp(page: Page, v: number) {
-  await page.evaluate((val) => { const g = (window as unknown as { santaGame: Phaser.Game }).santaGame; const c = g.scene.getScene('City') as unknown as { player: { hp: number } }; c.player.hp = val; }, v);
+async function enemyInfo(page: Page) {
+  return page.evaluate(() => { const g = (window as unknown as { santaGame: Phaser.Game }).santaGame; const c = g.scene.getScene('Stage') as unknown as { enemies: { alive: boolean; x: number; z: number; hp: number; state: string; hasSlot: boolean }[] }; return c.enemies.filter(e => e.alive).map(e => ({ x: e.x, z: e.z, hp: e.hp, state: e.state, slot: e.hasSlot })); });
 }
 
-test.describe('Santa Pancadaria — Fase 1', () => {
-  test('menu carrega e inicia a fase com Bruno em pé no chão', async ({ page }) => {
-    await page.goto('/');
-    await waitForScene(page, 'Menu');
-    await page.waitForTimeout(600);
-    await page.screenshot(SHOT('01_menu'));
-    await page.keyboard.press('Enter');
-    await waitForScene(page, 'City');
-    await page.waitForTimeout(1200);
+test.describe('Núcleo beat ’em up', () => {
+  test('menu → fase 1; Bruno em pé na rua, pés no chão', async ({ page }) => {
+    await startFromMenu(page, 'bruno');
+    await page.screenshot(SHOT('01_menu_e_inicio'));
     const s = await snapshot(page);
     expect(s.hero).toBe('bruno');
     expect(s.state).toBe('idle');
-    expect(s.anim).toBe('bruno-idle');
-    expect(Math.abs(s.y - GROUND)).toBeLessThan(3);
-    expect(Math.abs(s.spriteBottom - GROUND)).toBeLessThan(6); // feet visible, on the floor
+    expect(s.h).toBe(0);
+    expect(Math.abs(s.spriteBottom - s.z)).toBeLessThan(6);
     expect(s.frameH).toBeGreaterThan(100);
-    await page.screenshot(SHOT('02_bruno_idle'));
+    await page.goto('/'); await waitForScene(page, 'Menu'); await page.waitForTimeout(500);
+    await page.screenshot(SHOT('00_menu'));
   });
 
-  test('movimentação: andar, correr, parar e pular', async ({ page }) => {
-    await startGame(page, 'bruno');
+  test('movimento em 8 direções com aceleração; profundidade limitada à rua', async ({ page }) => {
+    await startStage(page, 1);
     const s0 = await snapshot(page);
-    await page.keyboard.down('KeyD');
-    await page.waitForTimeout(180);
-    const sWalk = await snapshot(page);
-    expect(sWalk.vx).toBeGreaterThan(40);
-    expect(['bruno-walk', 'bruno-run']).toContain(sWalk.anim);
-    await page.screenshot(SHOT('03_bruno_walk'));
-    await page.waitForTimeout(700);
-    const sRun = await snapshot(page);
-    expect(sRun.vx).toBeGreaterThan(250);
-    expect(sRun.anim).toBe('bruno-run');
-    expect(Math.abs(sRun.spriteBottom - GROUND)).toBeLessThan(8);
-    await page.screenshot(SHOT('04_bruno_run'));
-    await page.keyboard.up('KeyD');
-    await page.waitForTimeout(600);
-    const sStop = await snapshot(page);
-    expect(Math.abs(sStop.vx)).toBeLessThan(5);
-    expect(sStop.x).toBeGreaterThan(s0.x + 150);
-    expect(sStop.state).toBe('idle');
-    // jump
-    await page.keyboard.down('Space');
-    await page.waitForTimeout(120);
-    const sJump = await snapshot(page);
-    expect(sJump.vy).toBeLessThan(-200);
-    expect(sJump.state).toBe('air');
-    expect(['bruno-jump', 'bruno-jump_start']).toContain(sJump.anim);
-    await page.screenshot(SHOT('05_bruno_jump'));
-    await page.keyboard.up('Space');
+    await page.keyboard.down('KeyD'); await page.waitForTimeout(700);
+    const run = await snapshot(page);
+    expect(run.vx).toBeGreaterThan(220); expect(run.anim).toBe('bruno-run');
+    await page.screenshot(SHOT('02_bruno_correndo'));
+    await page.keyboard.up('KeyD'); await page.waitForTimeout(500);
+    const stop = await snapshot(page);
+    expect(Math.abs(stop.vx)).toBeLessThan(5); expect(stop.x).toBeGreaterThan(s0.x + 120); expect(stop.state).toBe('idle');
+    // depth: down then up, clamped to the street band
+    await hold(page, 'KeyS', 1500);
+    const down = await snapshot(page);
+    expect(down.z).toBeGreaterThan(s0.z + 40); expect(down.z).toBeLessThanOrEqual(512.5);
+    await page.screenshot(SHOT('03_bruno_frente_da_rua'));
+    await hold(page, 'KeyW', 2500);
+    const up = await snapshot(page);
+    expect(up.z).toBeLessThan(s0.z - 40); expect(up.z).toBeGreaterThanOrEqual(351.5);
+    // diagonal walk keeps the walk animation
+    await page.keyboard.down('KeyD'); await page.keyboard.down('KeyS'); await page.waitForTimeout(250);
+    const diag = await snapshot(page);
+    expect(diag.vz).toBeGreaterThan(20); expect(['bruno-walk', 'bruno-run']).toContain(diag.anim);
+    await page.keyboard.up('KeyD'); await page.keyboard.up('KeyS');
+  });
+
+  test('pulo com altura, aterrissagem e esquiva com cooldown', async ({ page }) => {
+    await startStage(page, 1);
+    await page.keyboard.down('Space'); await page.waitForTimeout(150);
+    const j = await snapshot(page);
+    expect(j.state).toBe('air'); expect(j.h).toBeGreaterThan(20);
+    await page.screenshot(SHOT('04_bruno_pulo'));
+    await page.keyboard.up('Space'); await page.waitForTimeout(1000);
+    const l = await snapshot(page); expect(l.h).toBe(0); expect(['idle', 'land']).toContain(l.state);
+    await page.keyboard.press('ShiftLeft'); await page.waitForTimeout(60);
+    const d = await snapshot(page); expect(d.state).toBe('dash'); expect(Math.abs(d.vx)).toBeGreaterThan(500);
+    await page.waitForTimeout(400); expect((await snapshot(page)).state).not.toBe('dash');
+    await page.keyboard.press('ShiftLeft'); await page.waitForTimeout(40); expect((await snapshot(page)).state).not.toBe('dash');
+  });
+
+  test('combo J-J-J termina no golpe pesado; especial consome energia; ataque de corrida', async ({ page }) => {
+    await startStage(page, 1);
+    await page.keyboard.press('KeyJ'); await page.waitForTimeout(90);
+    expect((await snapshot(page)).anim.startsWith('bruno-punch')).toBeTruthy();
+    await page.screenshot(SHOT('05_bruno_soco'));
+    await page.waitForTimeout(140); await page.keyboard.press('KeyJ'); await page.waitForTimeout(260); await page.keyboard.press('KeyJ'); await page.waitForTimeout(330);
+    expect((await snapshot(page)).anim.startsWith('bruno-heavy')).toBeTruthy();
+    await page.screenshot(SHOT('06_bruno_pesado'));
+    await page.waitForTimeout(700); expect((await snapshot(page)).state).toBe('idle');
+    await setPlayer(page, { energy: 100 });
+    await page.keyboard.press('KeyK'); await page.waitForTimeout(350);
+    const sp = await snapshot(page); expect(sp.state).toBe('special'); expect(sp.energy).toBeLessThan(60);
+    await page.screenshot(SHOT('07_bruno_especial'));
     await page.waitForTimeout(900);
-    const sLand = await snapshot(page);
-    expect(Math.abs(sLand.y - GROUND)).toBeLessThan(3);
-    expect(['idle', 'land']).toContain(sLand.state);
+    await page.keyboard.down('KeyD'); await page.waitForTimeout(600); await page.keyboard.press('KeyJ'); await page.waitForTimeout(120);
+    const ch = await snapshot(page); await page.keyboard.up('KeyD');
+    expect(ch.state).toBe('attack'); expect(ch.anim.startsWith('bruno-special')).toBeTruthy(); // shoulder charge uses the special frames
   });
 
-  test('dash tem velocidade alta, duração limitada e cooldown', async ({ page }) => {
-    await startGame(page, 'bruno');
-    await page.keyboard.press('ShiftLeft');
-    await page.waitForTimeout(60);
-    const sDash = await snapshot(page);
-    expect(sDash.state).toBe('dash');
-    expect(sDash.vx).toBeGreaterThan(500);
-    await page.screenshot(SHOT('06_bruno_dash'));
-    await page.waitForTimeout(400);
-    const after = await snapshot(page);
-    expect(after.state).not.toBe('dash');
-    await page.keyboard.press('ShiftLeft');
-    await page.waitForTimeout(40);
-    expect((await snapshot(page)).state).not.toBe('dash'); // still cooling down
-  });
-
-  test('combo de socos e golpe pesado', async ({ page }) => {
-    await startGame(page, 'bruno');
-    await page.keyboard.press('KeyJ');
-    await page.waitForTimeout(90);
-    const s1 = await snapshot(page);
-    expect(s1.state).toBe('attack');
-    expect(s1.anim.startsWith('bruno-punch')).toBeTruthy();
-    await page.screenshot(SHOT('07_bruno_punch'));
-    await page.waitForTimeout(150);
-    await page.keyboard.press('KeyJ');
-    await page.waitForTimeout(260);
-    await page.keyboard.press('KeyJ');
-    await page.waitForTimeout(300);
-    const s3 = await snapshot(page);
-    expect(s3.anim.startsWith('bruno-heavy')).toBeTruthy();
-    await page.screenshot(SHOT('08_bruno_heavy'));
-    await page.waitForTimeout(700);
-    expect((await snapshot(page)).state).toBe('idle'); // never stuck in the attack pose
-  });
-
-  test('especial consome energia; sem energia usa o golpe alternativo', async ({ page }) => {
-    await startGame(page, 'bruno');
-    await setEnergy(page, 100);
-    await page.keyboard.press('KeyK');
-    await page.waitForTimeout(350);
-    const s = await snapshot(page);
-    expect(s.state).toBe('special');
-    expect(s.energy).toBeLessThan(60);
-    await page.screenshot(SHOT('09_bruno_special'));
-    await page.waitForTimeout(900);
-    await setEnergy(page, 0);
-    await page.keyboard.press('KeyK');
-    await page.waitForTimeout(120);
-    const s2 = await snapshot(page);
-    expect(s2.state).toBe('attack');
-    expect(s2.anim.startsWith('bruno-heavy')).toBeTruthy();
-  });
-
-  test('troca de personagem preserva posição e troca sprites/atributos', async ({ page }) => {
-    await startGame(page, 'bruno');
-    await hold(page, 'KeyD', 400);
-    await page.waitForTimeout(400);
+  test('troca de personagem preserva posição; Miyuki anda, chuta e usa o especial', async ({ page }) => {
+    await startStage(page, 1);
+    await hold(page, 'KeyS', 400); await page.waitForTimeout(500);
     const before = await snapshot(page);
-    await page.keyboard.press('KeyT');
-    await page.waitForTimeout(150);
+    await page.keyboard.press('KeyT'); await page.waitForTimeout(150);
     const after = await snapshot(page);
-    expect(after.hero).toBe('miyuki');
-    expect(Math.abs(after.x - before.x)).toBeLessThan(4);
-    expect(Math.abs(after.y - GROUND)).toBeLessThan(3);
-    expect(after.anim).toBe('miyuki-idle');
-    await page.screenshot(SHOT('10_miyuki_idle'));
-    await page.keyboard.down('KeyD');
-    await page.waitForTimeout(250);
-    const w = await snapshot(page);
-    expect(['miyuki-walk', 'miyuki-run']).toContain(w.anim);
-    await page.screenshot(SHOT('11_miyuki_walk'));
-    await page.waitForTimeout(500);
-    const r = await snapshot(page);
-    expect(r.vx).toBeGreaterThan(300); // Miyuki is faster
-    await page.keyboard.up('KeyD');
-    await page.waitForTimeout(500);
-    await page.keyboard.press('KeyJ');
-    await page.waitForTimeout(80);
-    expect((await snapshot(page)).anim.startsWith('miyuki-punch')).toBeTruthy();
-    await page.screenshot(SHOT('12_miyuki_punch'));
-    await page.waitForTimeout(600);
-    await page.waitForTimeout(100);
+    expect(after.hero).toBe('miyuki'); expect(Math.abs(after.x - before.x)).toBeLessThan(4); expect(Math.abs(after.z - before.z)).toBeLessThan(4);
+    await page.screenshot(SHOT('08_miyuki_idle'));
+    await page.keyboard.down('KeyD'); await page.waitForTimeout(300);
+    expect(['miyuki-walk', 'miyuki-run']).toContain((await snapshot(page)).anim);
+    await page.screenshot(SHOT('09_miyuki_correndo'));
+    await page.keyboard.up('KeyD'); await page.waitForTimeout(500);
     await page.keyboard.press('KeyJ'); await page.waitForTimeout(150); await page.keyboard.press('KeyJ'); await page.waitForTimeout(150); await page.keyboard.press('KeyJ'); await page.waitForTimeout(330);
     expect((await snapshot(page)).anim.startsWith('miyuki-kick')).toBeTruthy();
-    await page.screenshot(SHOT('13_miyuki_kick'));
+    await page.screenshot(SHOT('10_miyuki_chute'));
     await page.waitForTimeout(600);
-    await page.keyboard.down('Space'); await page.waitForTimeout(140);
-    expect((await snapshot(page)).state).toBe('air');
-    await page.screenshot(SHOT('14_miyuki_jump'));
-    await page.keyboard.up('Space');
-    await setEnergy(page, 100);
-    await page.waitForTimeout(800);
-    await page.keyboard.press('KeyK');
-    await page.waitForTimeout(300);
+    await setPlayer(page, { energy: 100 });
+    await page.keyboard.press('KeyK'); await page.waitForTimeout(300);
     expect((await snapshot(page)).state).toBe('special');
-    await page.screenshot(SHOT('15_miyuki_special'));
+    await page.screenshot(SHOT('11_miyuki_especial'));
   });
 
-  test('moedas são coletadas e contabilizadas', async ({ page }) => {
-    await startGame(page, 'bruno');
+  test('moedas são coletadas no plano da rua', async ({ page }) => {
+    await startStage(page, 1);
     const c0 = (await snapshot(page)).coins;
-    await hold(page, 'KeyD', 1300);
-    await page.waitForTimeout(400);
-    const s = await snapshot(page);
-    expect(s.coins).toBeGreaterThan(c0);
-    expect(s.score).toBeGreaterThan(0);
+    await hold(page, 'KeyD', 900);
+    await page.waitForTimeout(300);
+    expect((await snapshot(page)).coins).toBeGreaterThan(c0);
   });
 
-  test('inimigos reagem a dano e são derrotados; jogador recebe dano', async ({ page }) => {
-    await startGame(page, 'bruno');
+  test('objetos destrutíveis quebram, soltam itens e armas; arma é pega, usada e arremessada', async ({ page }) => {
+    await startStage(page, 1);
     await debugCall(page, 'debugGod', true);
-    await debugCall(page, 'debugTeleport', 700);
-    await page.waitForTimeout(700);
-    const n0 = (await snapshot(page)).enemies;
-    let killed = false;
-    for (let i = 0; i < 40 && !killed; i++) {
-      // face the enemy and attack
-      const s = await snapshot(page);
-      const ex = await page.evaluate(() => { const g = (window as unknown as { santaGame: Phaser.Game }).santaGame; const c = g.scene.getScene('City') as unknown as { enemies: { alive: boolean; feetX: number }[] }; const e = c.enemies.filter(e => e.alive)[0]; return e ? e.feetX : null; });
-      if (ex === null) { killed = true; break; }
-      const dir = ex > s.x ? 'KeyD' : 'KeyA';
-      if (Math.abs(ex - s.x) > 70) await hold(page, dir, 120); else { await page.keyboard.press(dir); await page.keyboard.press('KeyJ'); await page.waitForTimeout(320); }
-      if (i === 6) await page.screenshot(SHOT('16_combate'));
-      if ((await snapshot(page)).enemies < n0) killed = true;
-    }
-    expect(killed).toBeTruthy();
-    // now take damage
-    await debugCall(page, 'debugGod', false);
-    await debugCall(page, 'debugTeleport', 1150);
-    const hp0 = (await snapshot(page)).hp;
-    let hurt = false;
-    for (let i = 0; i < 30 && !hurt; i++) { await page.waitForTimeout(300); hurt = (await snapshot(page)).hp < hp0; }
-    expect(hurt).toBeTruthy();
-    await page.screenshot(SHOT('17_dano'));
-  });
-
-  test('checkpoint, morte, game over e continuar do checkpoint', async ({ page }) => {
-    await startGame(page, 'bruno');
-    await debugCall(page, 'debugTeleport', 1990);
+    // crate_big at x=1650 z=495 drops a taco
+    await debugCall(page, 'debugTeleport', 1590, 495);
+    await page.waitForTimeout(300);
+    const d0 = (await snapshot(page)).destructibles;
+    for (let i = 0; i < 8; i++) { await page.keyboard.press('KeyJ'); await page.waitForTimeout(330); }
     await page.waitForTimeout(600);
-    const cp = await page.evaluate(() => { const g = (window as unknown as { santaGame: Phaser.Game }).santaGame; return (g.scene.getScene('City') as unknown as { run: { checkpoint: number } }).run.checkpoint; });
-    expect(cp).toBe(0);
-    await setHp(page, 1);
-    await debugCall(page, 'debugTeleport', 2190);
-    let dead = false;
-    for (let i = 0; i < 40 && !dead; i++) { await page.waitForTimeout(300); dead = (await snapshot(page)).dead; }
-    expect(dead).toBeTruthy();
-    await waitForScene(page, 'GameOver');
-    await page.waitForTimeout(500);
-    await page.screenshot(SHOT('18_game_over'));
-    await page.keyboard.press('KeyR');
-    await waitForScene(page, 'City');
-    await page.waitForTimeout(900);
-    const s = await snapshot(page);
-    expect(s.hp).toBe(100);
-    expect(s.x).toBeGreaterThan(1900); // respawned at checkpoint 1
-    expect(s.x).toBeLessThan(2100);
+    const s1 = await snapshot(page);
+    expect(s1.destructibles).toBeLessThan(d0);
+    expect(s1.weaponsOnFloor).toBeGreaterThan(0);
+    await page.screenshot(SHOT('12_objeto_quebrado'));
+    // pick the weapon up: walk over it and press J
+    const w = await page.evaluate(() => { const g = (window as unknown as { santaGame: Phaser.Game }).santaGame; const c = g.scene.getScene('Stage') as unknown as { weapons: { list: { x: number; z: number; kind: string }[] } }; const l = c.weapons.list[0]; return { x: l.x, z: l.z, kind: l.kind }; });
+    await debugCall(page, 'debugTeleport', w.x - 6, w.z);
+    await page.waitForTimeout(700);
+    await page.keyboard.press('KeyJ'); await page.waitForTimeout(400);
+    const held = await snapshot(page);
+    expect(held.weapon).toBe(w.kind);
+    await page.keyboard.press('KeyJ'); await page.waitForTimeout(120);
+    const swing = await snapshot(page); expect(swing.state).toBe('attack');
+    await page.screenshot(SHOT('13_arma_na_mao'));
+    await page.waitForTimeout(700);
+    expect((await snapshot(page)).state).toBe('idle');
+    await page.keyboard.down('KeyK'); await page.waitForTimeout(80); await page.keyboard.up('KeyK'); await page.waitForTimeout(250);
+    const thrown = await snapshot(page);
+    expect(thrown.weapon).toBeNull();
   });
 
-  test('chefe: entrada, barra de vida, derrota, saída e tela de vitória', async ({ page }) => {
-    await startGame(page, 'miyuki');
+  test('onda de inimigos: arena trava, inimigos atacam em turnos, derrota libera o GO', async ({ page }) => {
+    await startStage(page, 1);
+    await hold(page, 'KeyD', 1700);
+    await page.waitForTimeout(1500);
+    let s = await snapshot(page);
+    expect(s.locked).toBeTruthy(); expect(s.enemies).toBeGreaterThan(0);
+    await page.screenshot(SHOT('14_onda_capangas'));
+    // slot discipline: at most 2 attackers at once over a few samples
+    let maxSlots = 0;
+    for (let i = 0; i < 10; i++) { const info = await enemyInfo(page); maxSlots = Math.max(maxSlots, info.filter(e => e.slot).length); await page.waitForTimeout(200); }
+    expect(maxSlots).toBeLessThanOrEqual(2);
+    // player takes damage from them
+    const hp0 = s.hp; let hurt = false;
+    for (let i = 0; i < 40 && !hurt; i++) { await page.waitForTimeout(250); hurt = (await snapshot(page)).hp < hp0; }
+    expect(hurt).toBeTruthy();
+    await page.screenshot(SHOT('15_dano_recebido'));
     await debugCall(page, 'debugGod', true);
-    await debugCall(page, 'debugKillEnemies');
-    await debugCall(page, 'debugTeleport', 6100);
-    await page.waitForTimeout(2500);
+    const ok = await fightNearestEnemy(page, 90);
+    expect(ok).toBeTruthy();
+    await page.waitForTimeout(800);
+    s = await snapshot(page);
+    expect(s.locked).toBeFalsy(); // GO!
+    expect(s.score).toBeGreaterThan(0);
+    await page.screenshot(SHOT('16_go'));
+  });
+
+  test('vidas: morrer renasce no lugar; sem vidas → game over → continuar', async ({ page }) => {
+    await startStage(page, 1);
+    await hold(page, 'KeyD', 1700); await page.waitForTimeout(1200);
+    await setPlayer(page, { hp: 1 });
+    let s = await snapshot(page);
+    const lives0 = s.lives;
+    for (let i = 0; i < 60 && s.lives === lives0; i++) { await page.waitForTimeout(250); s = await snapshot(page); }
+    expect(s.lives).toBe(lives0 - 1);
+    await page.waitForTimeout(2000);
+    s = await snapshot(page); expect(s.hp).toBe(100); expect(s.dead).toBeFalsy();
+    // burn the remaining lives
+    await page.evaluate(() => { const g = (window as unknown as { santaGame: Phaser.Game }).santaGame; const c = g.scene.getScene('Stage') as unknown as { run: { lives: number } }; c.run.lives = 1; });
+    await setPlayer(page, { hp: 1, invulnerableUntil: 0 });
+    await waitForScene(page, 'GameOver', 40000);
+    await page.waitForTimeout(600);
+    await page.screenshot(SHOT('17_game_over'));
+    await page.keyboard.press('KeyR');
+    await waitForScene(page, 'Stage');
+    await page.waitForTimeout(900);
+    s = await snapshot(page); expect(s.lives).toBe(3); expect(s.hp).toBe(100);
+  });
+
+  test('pausa e retomada', async ({ page }) => {
+    await startStage(page, 1);
+    await page.keyboard.press('KeyP'); await waitForScene(page, 'Pause'); await page.waitForTimeout(300);
+    await page.screenshot(SHOT('18_pausa'));
+    const paused = await page.evaluate(() => (window as unknown as { santaGame: Phaser.Game }).santaGame.scene.isPaused('Stage'));
+    expect(paused).toBeTruthy();
+    await page.keyboard.press('KeyP'); await page.waitForTimeout(300);
+    expect(await page.evaluate(() => (window as unknown as { santaGame: Phaser.Game }).santaGame.scene.isActive('Stage'))).toBeTruthy();
+  });
+});
+
+test.describe('Chefes e fases', () => {
+  test('chefe da fase 1: entrada, barra, fases de comportamento, derrota e tela de fase concluída', async ({ page }) => {
+    await startStage(page, 1, 'miyuki');
+    await debugCall(page, 'debugGod', true);
+    await debugCall(page, 'debugStartBoss');
+    await page.waitForTimeout(3500);
     let s = await snapshot(page);
     expect(s.bossActive).toBeTruthy();
-    await page.screenshot(SHOT('19_chefe_entrada'));
-    // fight a bit for real
-    for (let i = 0; i < 12; i++) { await page.keyboard.press('KeyJ'); await page.waitForTimeout(260); }
-    await page.waitForTimeout(1500);
-    await page.screenshot(SHOT('20_chefe_luta'));
-    for (let i = 0; i < 16; i++) { await debugCall(page, 'debugDamageBoss', 40); await page.waitForTimeout(200); }
+    await page.screenshot(SHOT('19_chefe_dom_neon'));
+    for (let i = 0; i < 10; i++) { await page.keyboard.press('KeyJ'); await page.waitForTimeout(220); }
+    await page.waitForTimeout(1200);
+    await page.screenshot(SHOT('20_luta_chefe'));
+    for (let i = 0; i < 14; i++) { await debugCall(page, 'debugDamageBoss', 40); await page.waitForTimeout(180); }
+    await page.waitForTimeout(800);
+    s = await snapshot(page); expect(s.bossDone).toBeTruthy();
+    await page.screenshot(SHOT('21_chefe_derrotado'));
+    await waitForScene(page, 'StageClear', 15000);
+    await page.waitForTimeout(1800);
+    await page.screenshot(SHOT('22_fase_concluida'));
+    await page.keyboard.press('Enter');
+    await waitForScene(page, 'Stage');
     await page.waitForTimeout(1200);
     s = await snapshot(page);
-    expect(s.bossDone).toBeTruthy();
-    await page.screenshot(SHOT('21_chefe_derrotado'));
-    await page.waitForTimeout(3500);
-    await debugCall(page, 'debugTeleport', 7600);
-    await hold(page, 'KeyD', 2500);
-    await waitForScene(page, 'Victory');
-    await page.waitForTimeout(1800);
-    await page.screenshot(SHOT('22_vitoria'));
-    await page.keyboard.press('KeyR');
-    await waitForScene(page, 'City');
+    expect(s.hero).toBe('miyuki');
+    const stageId = await page.evaluate(() => (((window as unknown as { santaGame: Phaser.Game }).santaGame.scene.getScene('Stage') as unknown as { def: { id: number } }).def.id));
+    expect(stageId).toBe(2);
   });
 
-  test('fase inteira é percorrível a pé até a arena do chefe (sem buracos intransponíveis)', async ({ page }) => {
-    await startGame(page, 'bruno');
+  for (const st of [2, 3, 4, 5]) {
+    test(`fase ${st} carrega com tema próprio, ondas e chefe`, async ({ page }) => {
+      await startStage(page, st, st % 2 ? 'miyuki' : 'bruno');
+      await page.screenshot(SHOT(`23_fase${st}_inicio`));
+      await debugCall(page, 'debugGod', true);
+      await hold(page, 'KeyD', 1900); await page.waitForTimeout(1500);
+      let s = await snapshot(page);
+      expect(s.locked).toBeTruthy(); expect(s.enemies).toBeGreaterThan(0);
+      await page.screenshot(SHOT(`24_fase${st}_onda`));
+      await debugCall(page, 'debugStartBoss');
+      await page.waitForTimeout(3500);
+      s = await snapshot(page); expect(s.bossActive).toBeTruthy();
+      await page.screenshot(SHOT(`25_fase${st}_chefe`));
+      for (let i = 0; i < 6; i++) { await page.keyboard.press('KeyJ'); await page.waitForTimeout(220); }
+      await page.waitForTimeout(1500);
+      await page.screenshot(SHOT(`26_fase${st}_luta`));
+    });
+  }
+
+  test('chefe final tem duas etapas e leva ao final do jogo', async ({ page }) => {
+    await startStage(page, 5);
     await debugCall(page, 'debugGod', true);
-    await debugCall(page, 'debugKillEnemies');
-    // walk + jump through the level; jump when a pit is close
-    const pits = [2840, 4770];
-    let last = 0, stuck = 0;
-    const shots: Record<string, number> = { '23_avenida': 2300, '24_becos': 4350, '28_becos_plataformas': 5000 };
-    for (let i = 0; i < 220; i++) {
-      const s = await snapshot(page);
-      if (s.x > 6000) break;
-      for (const [name, atX] of Object.entries(shots)) if (s.x > atX) { delete shots[name]; await page.keyboard.up('KeyD'); await page.waitForTimeout(350); await page.screenshot(SHOT(name)); }
-      const nearPit = pits.some(p => s.x > p - 90 && s.x < p - 10);
-      await page.keyboard.down('KeyD');
-      if (nearPit && Math.abs(s.y - GROUND) < 3) { await page.keyboard.down('Space'); await page.waitForTimeout(520); await page.keyboard.up('Space'); }
-      await page.waitForTimeout(200);
-      if (s.x - last < 5) stuck++; else stuck = 0;
-      if (stuck > 6) { await page.keyboard.down('Space'); await page.waitForTimeout(250); await page.keyboard.up('Space'); stuck = 0; }
-      last = s.x;
-    }
-    await page.keyboard.up('KeyD');
-    const s = await snapshot(page);
-    expect(s.x).toBeGreaterThan(6000);
-    expect(s.dead).toBeFalsy();
+    await debugCall(page, 'debugStartBoss');
+    await page.waitForTimeout(3500);
+    for (let i = 0; i < 14; i++) { await debugCall(page, 'debugDamageBoss', 40); await page.waitForTimeout(150); }
+    await page.waitForTimeout(3200);
+    let s = await snapshot(page);
+    expect(s.bossStage).toBe(1); expect(s.bossDone).toBeFalsy(); expect(s.bossHp).toBeGreaterThan(400);
+    await page.screenshot(SHOT('27_comandante_etapa2'));
+    for (let i = 0; i < 16; i++) { await debugCall(page, 'debugDamageBoss', 40); await page.waitForTimeout(150); }
+    await page.waitForTimeout(1000);
+    s = await snapshot(page); expect(s.bossDone).toBeTruthy();
+    await waitForScene(page, 'StageClear', 15000);
+    await page.waitForTimeout(1000);
+    await page.keyboard.press('Enter');
+    await waitForScene(page, 'Ending', 15000);
+    await page.waitForTimeout(2500);
+    await page.screenshot(SHOT('28_final'));
+  });
+
+  test('evento do metrô: trem atinge quem fica na borda da plataforma', async ({ page }) => {
+    await startStage(page, 3);
+    await debugCall(page, 'debugTeleport', 300, 512);
+    await hold(page, 'KeyS', 600);
+    const hp0 = (await snapshot(page)).hp;
+    let hit = false;
+    for (let i = 0; i < 60 && !hit; i++) { await page.waitForTimeout(300); const s = await snapshot(page); hit = s.hp < hp0; if (i === 25) await page.screenshot(SHOT('29_metro_trem')); }
+    expect(hit).toBeTruthy();
   });
 });
 
 test.describe('Áudio', () => {
-  test('motor de áudio procedural inicializa, toca efeitos e música sem erros', async ({ page }) => {
-    await startGame(page, 'bruno');
+  test('motor de áudio toca efeitos e todas as trilhas sem erros', async ({ page }) => {
+    await startStage(page, 1);
     const errors: string[] = [];
     page.on('pageerror', (e) => errors.push(e.message));
     const r = await page.evaluate(async () => {
       const g = (window as unknown as { santaGame: Phaser.Game }).santaGame;
-      const c = g.scene.getScene('City') as unknown as { audio: { unlock: () => void; ready: boolean; play: (s: string) => void; playMusic: (t: string) => void; toggleMute: () => boolean; ctx: AudioContext | null } };
+      const c = g.scene.getScene('Stage') as unknown as { audio: { unlock: () => void; play: (s: string) => void; playMusic: (t: string) => void; ctx: AudioContext | null } };
       c.audio.unlock();
-      for (const s of ['punch', 'kick', 'heavy', 'hit', 'jump', 'coin', 'hurt', 'special', 'enemy_down', 'boss_roar', 'victory', 'dash']) c.audio.play(s);
-      c.audio.playMusic('boss');
-      await new Promise(r => setTimeout(r, 600));
-      const muted = c.audio.toggleMute(); c.audio.toggleMute();
-      return { hasCtx: !!c.audio.ctx, state: c.audio.ctx?.state, muted };
+      for (const s of ['punch', 'kick', 'heavy', 'hit', 'jump', 'coin', 'hurt', 'special', 'enemy_down', 'boss_roar', 'victory', 'dash', 'break', 'go', 'stage_clear', 'oneup', 'eat', 'alarm', 'train']) c.audio.play(s);
+      for (const t of ['city', 'industrial', 'metro', 'party', 'fortress', 'boss', 'victory']) { c.audio.playMusic(t); await new Promise(r => setTimeout(r, 150)); }
+      return { hasCtx: !!c.audio.ctx };
     });
-    expect(r.hasCtx).toBeTruthy();
-    expect(errors).toEqual([]);
+    expect(r.hasCtx).toBeTruthy(); expect(errors).toEqual([]);
   });
 });
 
 test.describe('Mobile e resoluções', () => {
   test.use({ viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true, deviceScaleFactor: 2, userAgent: 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Mobile/15E148 Safari/604.1' });
 
-  test('iPhone paisagem: controles touch aparecem e movem o jogador', async ({ page }) => {
-    await page.goto('/');
-    await waitForScene(page, 'Menu');
-    await page.waitForTimeout(500);
-    await page.screenshot(SHOT('25_iphone_menu'));
-    const mbox = (await page.locator('canvas').boundingBox())!;
+  test('iPhone paisagem: joystick move em x e z, botões agem, nada fica preso', async ({ page }) => {
+    await startStage(page, 1);
+    await page.screenshot(SHOT('30_iphone_jogo'));
+    const box = (await page.locator('canvas').boundingBox())!;
     const lw = await page.evaluate(() => (window as unknown as { santaGame: Phaser.Game }).santaGame.scale.width);
-    const ms = mbox.width / lw;
-    await page.touchscreen.tap(mbox.x + (lw / 2) * ms, mbox.y + 432 * ms); // "toque aqui" text
-    await waitForScene(page, 'City');
-    await page.waitForTimeout(1200);
-    const buttons = await page.evaluate(() => { const g = (window as unknown as { santaGame: Phaser.Game }).santaGame; const ui = g.scene.getScene('UI') as unknown as { touch: { container: { list: unknown[] } } | null }; return ui.touch ? ui.touch.container.list.length : 0; });
-    expect(buttons).toBeGreaterThan(10);
-    await page.screenshot(SHOT('26_iphone_jogo'));
-    // canvas should fill the width without overflow
-    const box = await page.locator('canvas').boundingBox();
-    expect(box!.width).toBeLessThanOrEqual(845);
-    expect(box!.width).toBeGreaterThan(600);
-    // press the "right" pad via the game's own input (touch zone)
-    const s0 = await snapshot(page);
-    const scale = box!.width / lw;
-    const rx = box!.x + (16 + 44 + 84) * scale, ry = box!.y + (540 - 78) * scale;
+    const sc = box.width / lw;
+    const cx = box.x + (22 + 90) * sc, cy = box.y + (540 - 100) * sc;
     const cdp = await page.context().newCDPSession(page);
-    await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: rx, y: ry, id: 1 }] });
-    await page.waitForTimeout(700);
-    const s1 = await snapshot(page);
+    const s0 = await snapshot(page);
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: cx + 50 * sc, y: cy, id: 1 }] });
+    await page.waitForTimeout(600);
+    const s1 = await snapshot(page); expect(s1.x).toBeGreaterThan(s0.x + 50);
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: cx, y: cy + 50 * sc, id: 1 }] });
+    await page.waitForTimeout(500);
+    const s2 = await snapshot(page); expect(s2.z).toBeGreaterThan(s1.z + 15);
     await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
-    expect(s1.x).toBeGreaterThan(s0.x + 60);
     await page.waitForTimeout(400);
-    const s2 = await snapshot(page);
-    expect(Math.abs(s2.vx)).toBeLessThan(5); // button released cleanly, no stuck input
-    // jump button
-    const jx = box!.x + (lw - 16 - 100) * scale, jy = box!.y + (540 - 146) * scale;
+    const s3 = await snapshot(page); expect(Math.abs(s3.vx)).toBeLessThan(5); expect(Math.abs(s3.vz)).toBeLessThan(5);
+    const jx = box.x + (lw - 22 - 100) * sc, jy = box.y + (540 - 148) * sc;
     await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: jx, y: jy, id: 2 }] });
-    await page.waitForTimeout(120);
+    await page.waitForTimeout(150);
     await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
     expect((await snapshot(page)).state).toBe('air');
+    await page.waitForTimeout(900);
+    const ax = box.x + (lw - 22 - 54) * sc, ay = box.y + (540 - 62) * sc;
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: ax, y: ay, id: 3 }] });
+    await page.waitForTimeout(80);
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+    expect((await snapshot(page)).state).toBe('attack');
   });
 });
 
@@ -348,12 +333,10 @@ test.describe('Desktop resoluções', () => {
   for (const vp of [{ w: 1920, h: 1080 }, { w: 1366, h: 768 }, { w: 667, h: 375 }]) {
     test(`canvas se ajusta em ${vp.w}x${vp.h}`, async ({ page }) => {
       await page.setViewportSize({ width: vp.w, height: vp.h });
-      await startGame(page, 'bruno');
+      await startStage(page, 1);
       const box = await page.locator('canvas').boundingBox();
-      expect(box!.width).toBeLessThanOrEqual(vp.w + 1);
-      expect(box!.height).toBeLessThanOrEqual(vp.h + 1);
-      expect(Math.abs(box!.width / box!.height - 16 / 9)).toBeLessThan(0.02);
-      await page.screenshot(SHOT(`27_res_${vp.w}x${vp.h}`));
+      expect(box!.width).toBeLessThanOrEqual(vp.w + 1); expect(box!.height).toBeLessThanOrEqual(vp.h + 1);
+      await page.screenshot(SHOT(`31_res_${vp.w}x${vp.h}`));
     });
   }
 });

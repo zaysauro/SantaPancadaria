@@ -3,8 +3,8 @@
  * synthesised at runtime (no licensed samples needed). Audio only starts after
  * a user gesture, as browsers require.
  */
-export type Sfx = 'punch' | 'kick' | 'heavy' | 'hit' | 'jump' | 'land' | 'dash' | 'coin' | 'hurt' | 'special' | 'enemy_down' | 'boss_roar' | 'victory' | 'pickup' | 'switch' | 'checkpoint' | 'throw' | 'ui' | 'step' | 'death' | 'slam';
-export type Track = 'city' | 'boss' | 'victory' | 'none';
+export type Sfx = 'break' | 'go' | 'stage_clear' | 'oneup' | 'eat' | 'alarm' | 'train' | 'punch' | 'kick' | 'heavy' | 'hit' | 'jump' | 'land' | 'dash' | 'coin' | 'hurt' | 'special' | 'enemy_down' | 'boss_roar' | 'victory' | 'pickup' | 'switch' | 'checkpoint' | 'throw' | 'ui' | 'step' | 'death' | 'slam';
+export type Track = 'city' | 'industrial' | 'metro' | 'party' | 'fortress' | 'boss' | 'victory' | 'none';
 
 class Sequencer {
   private timer: number | null = null;
@@ -26,13 +26,14 @@ class Sequencer {
     tick();
   }
   stop() { if (this.timer !== null) { clearTimeout(this.timer); this.timer = null; } }
-  private spb() { return 60 / (this.track === 'boss' ? 150 : this.track === 'victory' ? 110 : 126) / 2; } // eighth notes
+  private spb() { const bpm = { city: 126, industrial: 118, metro: 132, party: 128, fortress: 140, boss: 150, victory: 110 }[this.track]; return 60 / bpm / 2; } // eighth notes
   private schedule(step: number, t: number) {
     const am = this.am;
     const s16 = step % 32;
     const bar = Math.floor(step / 16) % 4;
     // minor pentatonic-ish progressions per track
-    const roots = this.track === 'boss' ? [41.2, 41.2, 43.65, 38.9] : this.track === 'victory' ? [65.4, 73.4, 87.3, 98] : [55, 55, 65.4, 49];
+    const rootsByTrack: Record<string, number[]> = { boss: [41.2, 41.2, 43.65, 38.9], victory: [65.4, 73.4, 87.3, 98], city: [55, 55, 65.4, 49], industrial: [36.7, 36.7, 43.65, 41.2], metro: [49, 55, 49, 58.3], party: [58.3, 65.4, 73.4, 65.4], fortress: [38.9, 38.9, 41.2, 36.7] };
+    const roots = rootsByTrack[this.track];
     const root = roots[bar];
     const dur = this.spb();
     // kick + hat
@@ -45,11 +46,13 @@ class Sequencer {
     if (bassPat[s16 % 8]) am.tone(root * (s16 % 16 === 14 ? 1.5 : 1), t, dur * 0.9, 'triangle', 0.22, 0.01, 0.1);
     // lead arpeggio
     const scale = [1, 1.2, 1.5, 2, 2.4, 3, 4];
-    const arp = this.track === 'boss' ? [0, 2, 4, 2, 5, 4, 2, 1] : this.track === 'victory' ? [0, 2, 4, 6, 4, 2, 3, 5] : [4, 6, 5, 4, 2, 4, 3, 2];
+    const arps: Record<string, number[]> = { boss: [0, 2, 4, 2, 5, 4, 2, 1], victory: [0, 2, 4, 6, 4, 2, 3, 5], city: [4, 6, 5, 4, 2, 4, 3, 2], industrial: [0, 0, 3, 0, 2, 0, 4, 1], metro: [2, 4, 6, 4, 5, 3, 2, 0], party: [4, 5, 6, 5, 4, 6, 5, 4], fortress: [0, 1, 0, 3, 0, 1, 2, 4] };
+    const arp = arps[this.track];
     if (this.track === 'victory' || s16 % 2 === 0 || this.track === 'boss') {
       const idx = arp[(step >> (this.track === 'victory' ? 0 : 1)) % 8];
       const f = root * 2 * scale[idx];
-      am.tone(f, t, dur * (this.track === 'victory' ? 1.6 : 0.7), this.track === 'boss' ? 'sawtooth' : 'square', 0.06, 0.005, 0.12);
+      const lead: OscillatorType = this.track === 'boss' || this.track === 'fortress' ? 'sawtooth' : this.track === 'metro' ? 'triangle' : 'square';
+      am.tone(f, t, dur * (this.track === 'victory' ? 1.6 : 0.7), lead, this.track === 'party' ? 0.08 : 0.06, 0.005, 0.12);
     }
     // pad every bar
     if (s16 === 0) {
@@ -157,6 +160,13 @@ export class AudioManager {
       case 'throw': this.noise(t, 0.15, 0.3, 1400, 0.6, d, 'highpass'); break;
       case 'ui': this.tone(880, t, 0.06, 'square', 0.12, 0.002, 0.03, d); break;
       case 'step': this.noise(t, 0.04, 0.12, 500, 0.8); break;
+      case 'break': this.noise(t, 0.25, 0.6, 900, 0.5); this.tone(180, t, 0.15, 'square', 0.2, 0.001, 0.1, d, 60); this.noise(t + 0.05, 0.2, 0.3, 3000, 1); break;
+      case 'go': [784, 1047, 1319].forEach((f, i) => this.tone(f, t + i * 0.08, 0.18, 'square', 0.2, 0.004, 0.08, d)); break;
+      case 'stage_clear': [523, 659, 784, 1047, 1319].forEach((f, i) => this.tone(f, t + i * 0.1, 0.5, 'square', 0.22, 0.005, 0.3, d)); break;
+      case 'oneup': [659, 784, 1319, 1568].forEach((f, i) => this.tone(f, t + i * 0.07, 0.25, 'triangle', 0.3, 0.004, 0.12, d)); break;
+      case 'eat': this.tone(300, t, 0.08, 'square', 0.15, 0.002, 0.03, d); this.tone(420, t + 0.08, 0.08, 'square', 0.15, 0.002, 0.03, d); this.tone(600, t + 0.16, 0.2, 'triangle', 0.25, 0.002, 0.12, d); break;
+      case 'alarm': this.tone(880, t, 0.3, 'square', 0.12, 0.01, 0.1, d, 660); break;
+      case 'train': this.noise(t, 1.4, 0.5, 300, 0.4, d, 'lowpass'); this.tone(90, t, 1.2, 'sawtooth', 0.15, 0.1, 0.6, d, 70); break;
     }
   }
 

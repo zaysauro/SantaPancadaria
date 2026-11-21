@@ -1,56 +1,64 @@
 import type { AttackDef } from './CharacterStats';
+import type { WeaponKind } from './Weapons';
 
-export type EnemyKind = 'capanga' | 'ligeira' | 'brutamontes' | 'atirador';
+export type EnemyKind = 'capanga' | 'ligeira' | 'brutamontes' | 'atirador' | 'armado' | 'elite';
 
 export interface EnemyStats {
   kind: EnemyKind;
   name: string;
   atlas: string;
-  prefix: string;      // frame name prefix inside the atlas
   scale: number;
   hp: number;
   speed: number;
   runSpeed: number;
-  aggroRange: number;
   attackRange: number;
   attackCooldown: number;
   attack: AttackDef;
-  armor: boolean;      // ignores light hitstun
+  attack2?: AttackDef;
+  armor: boolean;
   ranged?: { minDist: number; maxDist: number; interval: number; speed: number; damage: number };
+  weapon?: WeaponKind;    // carried weapon (reach + damage bonus, dropped on death)
   score: number;
   coinDrop: [number, number];
   body: { w: number; h: number };
-  hasKick: boolean;
+  weight: number;
+  aggression: number;     // 0..1 chance to request an attack slot each decision
+  miniBoss?: boolean;
 }
 
 export const ENEMIES: Record<EnemyKind, EnemyStats> = {
   capanga: {
-    kind: 'capanga', name: 'Capanga', atlas: 'capanga', prefix: 'capanga', scale: 0.68, hp: 30, speed: 90, runSpeed: 190,
-    aggroRange: 430, attackRange: 62, attackCooldown: 1100, armor: false, score: 100, coinDrop: [1, 2], body: { w: 34, h: 94 }, hasKick: false,
-    attack: { id: 'thug_punch', anim: 'punch', duration: 620, activeFrom: 300, activeTo: 420, box: { dx: 26, dy: -92, w: 62, h: 50 }, damage: 8, knockback: 240, launch: -120, lunge: 60, energyGain: 0, sfx: 'punch' },
+    kind: 'capanga', name: 'Capanga', atlas: 'capanga', scale: 0.68, hp: 32, speed: 95, runSpeed: 190,
+    attackRange: 58, attackCooldown: 1000, armor: false, score: 100, coinDrop: [1, 2], body: { w: 34, h: 94 }, weight: 1, aggression: 0.6,
+    attack: { id: 'thug_punch', anim: 'punch', duration: 600, activeFrom: 280, activeTo: 400, box: { dx: 24, dy: -92, w: 62, h: 50 }, damage: 8, knockback: 240, launch: 0, lunge: 60, energyGain: 0, sfx: 'punch' },
+  },
+  armado: {
+    kind: 'armado', name: 'Armado', atlas: 'armado', scale: 0.68, hp: 40, speed: 90, runSpeed: 180,
+    attackRange: 86, attackCooldown: 1300, armor: false, score: 150, coinDrop: [1, 3], body: { w: 34, h: 94 }, weight: 1, aggression: 0.55, weapon: 'cano',
+    attack: { id: 'pipe_swing', anim: 'heavy', duration: 760, activeFrom: 380, activeTo: 520, box: { dx: 20, dy: -100, w: 96, h: 70 }, damage: 13, knockback: 320, launch: 180, lunge: 50, energyGain: 0, heavy: true, hitstop: 50, sfx: 'heavy' },
   },
   ligeira: {
-    kind: 'ligeira', name: 'Ligeira', atlas: 'ligeira', prefix: 'ligeira', scale: 0.68, hp: 26, speed: 140, runSpeed: 280,
-    aggroRange: 520, attackRange: 70, attackCooldown: 700, armor: false, score: 150, coinDrop: [1, 3], body: { w: 30, h: 90 }, hasKick: true,
-    attack: { id: 'fast_kick', anim: 'kick', frames: [2, 4], duration: 460, activeFrom: 200, activeTo: 320, box: { dx: 26, dy: -110, w: 72, h: 70 }, damage: 7, knockback: 260, launch: -140, lunge: 140, energyGain: 0, sfx: 'kick' },
+    kind: 'ligeira', name: 'Ligeira', atlas: 'ligeira', scale: 0.68, hp: 28, speed: 150, runSpeed: 290,
+    attackRange: 66, attackCooldown: 650, armor: false, score: 150, coinDrop: [1, 3], body: { w: 30, h: 90 }, weight: 0.8, aggression: 0.75,
+    attack: { id: 'fast_kick', anim: 'kick', frames: [2, 4], duration: 440, activeFrom: 190, activeTo: 300, box: { dx: 26, dy: -110, w: 72, h: 70 }, damage: 7, knockback: 260, launch: 120, lunge: 150, energyGain: 0, sfx: 'kick' },
+    attack2: { id: 'fast_jab', anim: 'punch', duration: 360, activeFrom: 140, activeTo: 240, box: { dx: 22, dy: -92, w: 56, h: 48 }, damage: 5, knockback: 160, launch: 0, lunge: 80, energyGain: 0, sfx: 'punch' },
   },
   brutamontes: {
-    kind: 'brutamontes', name: 'Brutamontes', atlas: 'brutamontes', prefix: 'brutamontes', scale: 0.86, hp: 90, speed: 60, runSpeed: 120,
-    aggroRange: 420, attackRange: 84, attackCooldown: 1500, armor: true, score: 300, coinDrop: [3, 5], body: { w: 46, h: 118 }, hasKick: false,
-    attack: { id: 'brute_smash', anim: 'heavy', duration: 980, activeFrom: 520, activeTo: 700, box: { dx: 34, dy: -118, w: 92, h: 80 }, damage: 18, knockback: 440, launch: -320, lunge: 40, energyGain: 0, heavy: true, hitstop: 80, sfx: 'heavy' },
+    kind: 'brutamontes', name: 'Brutamontes', atlas: 'brutamontes', scale: 0.86, hp: 95, speed: 65, runSpeed: 125,
+    attackRange: 80, attackCooldown: 1500, armor: true, score: 300, coinDrop: [3, 5], body: { w: 46, h: 118 }, weight: 1.8, aggression: 0.5,
+    attack: { id: 'brute_smash', anim: 'heavy', duration: 960, activeFrom: 500, activeTo: 680, box: { dx: 30, dy: -118, w: 92, h: 80 }, damage: 18, knockback: 440, launch: 300, lunge: 40, energyGain: 0, heavy: true, hitstop: 80, sfx: 'heavy' },
+    attack2: { id: 'brute_grabpunch', anim: 'punch', duration: 700, activeFrom: 320, activeTo: 440, box: { dx: 30, dy: -110, w: 80, h: 70 }, damage: 12, knockback: 300, launch: 0, lunge: 60, energyGain: 0, sfx: 'punch' },
   },
   atirador: {
-    kind: 'atirador', name: 'Atirador', atlas: 'atirador', prefix: 'atirador', scale: 0.68, hp: 24, speed: 110, runSpeed: 200,
-    aggroRange: 600, attackRange: 56, attackCooldown: 1400, armor: false, score: 200, coinDrop: [2, 3], body: { w: 34, h: 94 }, hasKick: false,
-    ranged: { minDist: 220, maxDist: 420, interval: 1900, speed: 330, damage: 7 },
-    attack: { id: 'thrower_jab', anim: 'punch', duration: 520, activeFrom: 240, activeTo: 360, box: { dx: 24, dy: -90, w: 58, h: 48 }, damage: 6, knockback: 200, launch: -100, lunge: 40, energyGain: 0, sfx: 'punch' },
+    kind: 'atirador', name: 'Atirador', atlas: 'atirador', scale: 0.68, hp: 26, speed: 115, runSpeed: 205,
+    attackRange: 54, attackCooldown: 1400, armor: false, score: 200, coinDrop: [2, 3], body: { w: 34, h: 94 }, weight: 1, aggression: 0.35,
+    ranged: { minDist: 230, maxDist: 420, interval: 1900, speed: 340, damage: 7 },
+    attack: { id: 'thrower_jab', anim: 'punch', duration: 520, activeFrom: 240, activeTo: 360, box: { dx: 24, dy: -90, w: 58, h: 48 }, damage: 6, knockback: 200, launch: 0, lunge: 40, energyGain: 0, sfx: 'punch' },
   },
-};
-
-export const BOSS = {
-  name: 'DOM NEON', atlas: 'domneon', prefix: 'domneon', scale: 1.02, hp: 420, speed: 110, runSpeed: 260,
-  body: { w: 50, h: 140 }, score: 3000,
-  punch: { id: 'boss_punch', anim: 'punch', duration: 560, activeFrom: 240, activeTo: 380, box: { dx: 36, dy: -130, w: 96, h: 76 }, damage: 12, knockback: 330, launch: -180, lunge: 120, energyGain: 0, sfx: 'punch' } as AttackDef,
-  smash: { id: 'boss_smash', anim: 'heavy', duration: 1100, activeFrom: 560, activeTo: 760, box: { dx: 30, dy: -150, w: 140, h: 110 }, damage: 22, knockback: 520, launch: -380, lunge: 60, energyGain: 0, heavy: true, hitstop: 100, sfx: 'heavy' } as AttackDef,
-  dash: { id: 'boss_dash', anim: 'special', frames: [0, 2], duration: 820, activeFrom: 220, activeTo: 620, box: { dx: 10, dy: -140, w: 110, h: 120 }, damage: 16, knockback: 480, launch: -300, lunge: 600, energyGain: 0, heavy: true, hitstop: 80, sfx: 'special' } as AttackDef,
+  elite: {
+    kind: 'elite', name: 'Capitão Roxo', atlas: 'elite', scale: 0.92, hp: 220, speed: 80, runSpeed: 170,
+    attackRange: 84, attackCooldown: 1100, armor: true, score: 1000, coinDrop: [6, 9], body: { w: 48, h: 124 }, weight: 2, aggression: 0.7, miniBoss: true,
+    attack: { id: 'elite_smash', anim: 'heavy', duration: 820, activeFrom: 400, activeTo: 560, box: { dx: 30, dy: -120, w: 96, h: 84 }, damage: 16, knockback: 420, launch: 280, lunge: 80, energyGain: 0, heavy: true, hitstop: 70, sfx: 'heavy' },
+    attack2: { id: 'elite_rush', anim: 'special', frames: [0, 2], duration: 700, activeFrom: 200, activeTo: 520, box: { dx: 10, dy: -120, w: 90, h: 100 }, damage: 12, knockback: 380, launch: 220, lunge: 420, energyGain: 0, heavy: true, hitstop: 50, sfx: 'special' },
+  },
 };

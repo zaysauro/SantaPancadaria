@@ -1,0 +1,157 @@
+import Phaser from 'phaser';
+import { DEPTH, FLOOR_TOP, GAME_HEIGHT } from '../GameConfig';
+import type { StageDef } from './StageDefs';
+import type { StageScene } from '../scenes/StageScene';
+import { Destructible, DESTRUCTIBLES } from '../entities/Destructible';
+
+/**
+ * Builds a stage from its definition: sky, distant skyline (parallax), facade
+ * wall, textured floor band, foreground strip, wall decorations, street props,
+ * destructibles and the theme's ambient animation (rain, steam, trains, lights).
+ */
+export class StageBuilder {
+  private sky!: Phaser.GameObjects.Image;
+  private far!: Phaser.GameObjects.TileSprite;
+  private mid!: Phaser.GameObjects.TileSprite;
+  private floor!: Phaser.GameObjects.TileSprite;
+  private front: Phaser.GameObjects.TileSprite | null = null;
+  private haze: Phaser.GameObjects.Rectangle | null = null;
+  private rain: Phaser.GameObjects.Particles.ParticleEmitter | null = null;
+  private steamSpots: number[] = [];
+  private train: Phaser.GameObjects.Image | null = null;
+  trainActive = false;
+
+  constructor(private scene: StageScene, private def: StageDef) {}
+
+  build() {
+    const s = this.scene, t = this.def.theme;
+    const VW = s.scale.width;
+    this.sky = s.add.image(0, 0, `${t}_sky`).setOrigin(0).setScrollFactor(0).setDepth(DEPTH.sky).setDisplaySize(VW, GAME_HEIGHT);
+    this.far = s.add.tileSprite(0, 0, VW, 540, `${t}_far`).setOrigin(0).setScrollFactor(0).setDepth(DEPTH.far);
+    this.mid = s.add.tileSprite(0, 0, VW, 540, `${t}_mid`).setOrigin(0).setScrollFactor(0).setDepth(DEPTH.mid);
+    this.floor = s.add.tileSprite(0, FLOOR_TOP, VW, 220, `${t}_floor`).setOrigin(0).setScrollFactor(0).setDepth(DEPTH.floor);
+    if (s.textures.exists(`${t}_front`)) this.front = s.add.tileSprite(0, GAME_HEIGHT - 70, VW, 70, `${t}_front`).setOrigin(0).setScrollFactor(0).setDepth(DEPTH.front);
+    s.game.events.on('relayout', this.onRelayout, this);
+    s.events.once(Phaser.Scenes.Events.SHUTDOWN, () => s.game.events.off('relayout', this.onRelayout, this));
+    this.buildProps();
+    this.buildAmbient();
+  }
+
+  private onRelayout(w: number) {
+    this.sky.setDisplaySize(w, GAME_HEIGHT); this.far.setSize(w, 540); this.mid.setSize(w, 540); this.floor.setSize(w, 220); this.front?.setSize(w, 70);
+    this.haze?.setSize(w, GAME_HEIGHT);
+    this.rain?.updateConfig({ x: { min: -100, max: w + 100 } });
+  }
+
+  private buildProps() {
+    const s = this.scene;
+    for (const p of this.def.props) {
+      if (p.destructible) {
+        if (!DESTRUCTIBLES[p.destructible]) continue;
+        s.destructibles.push(new Destructible(s, p.x, p.z ?? 430, p.destructible));
+        continue;
+      }
+      if (!p.frame) continue;
+      if (p.wall) {
+        const img = s.add.image(p.x, p.y ?? 300, 'props', p.frame).setDepth(DEPTH.wallDecor).setAlpha(p.alpha ?? 0.95);
+        if (p.scale) img.setScale(p.scale);
+        continue;
+      }
+      const z = p.z ?? 430;
+      const img = s.add.image(p.x, z + 2, 'props', p.frame).setOrigin(0.5, 1).setDepth(z);
+      if (p.scale) img.setScale(p.scale);
+      if (p.flip) img.setFlipX(true);
+      const shadowW = Math.min(2.6, img.displayWidth / 44);
+      s.add.image(p.x, z + 3, 'items', 'shadow').setScale(shadowW, 0.7).setAlpha(0.4).setDepth(z - 0.8);
+      if (p.frame === 'lamp_post' || p.frame === 'lamp_round') {
+        const col = p.frame === 'lamp_post' ? 0xffe6a0 : 0xff9ad8;
+        const ox = p.frame === 'lamp_post' ? 22 : 0;
+        const light = s.add.image(p.x + ox, z - 190, 'items', 'ring_cyan').setTint(col).setScale(1.3).setAlpha(0.18).setBlendMode(Phaser.BlendModes.ADD).setDepth(z + 0.1);
+        const cone = s.add.triangle(p.x + ox, z - 190, 0, 0, -70, 200, 70, 200, col, 0.07).setOrigin(0, 0).setBlendMode(Phaser.BlendModes.ADD).setDepth(z + 0.1);
+        s.tweens.add({ targets: [light, cone], alpha: { from: 0.05, to: 0.2 }, duration: 1500 + Math.random() * 900, yoyo: true, repeat: -1 });
+      }
+      if (p.frame === 'machine' || p.frame === 'server') s.tweens.add({ targets: img, alpha: 0.85, duration: 300 + Math.random() * 400, yoyo: true, repeat: -1 });
+      if (p.frame === 'pipes') this.steamSpots.push(p.x);
+    }
+    for (const it of this.def.items) s.pickups.place(it.x, it.z, it.kind);
+    for (const wp of this.def.weapons) s.weapons.place(wp.kind, wp.x, wp.z);
+    for (let x = 300; x < this.def.length; x += 560) {
+      if (this.def.theme === 'metro' || this.def.theme === 'complexo') continue;
+      const z = Phaser.Math.Between(FLOOR_TOP + 40, FLOOR_TOP + 160);
+      const pd = s.add.image(x, z, 'props', 'puddle').setDepth(DEPTH.floorDecor).setAlpha(0.6).setScale(1 + Math.random() * 0.6, 1);
+      s.tweens.add({ targets: pd, alpha: 0.35, duration: 1300 + Math.random() * 600, yoyo: true, repeat: -1 });
+    }
+  }
+
+  private buildAmbient() {
+    const s = this.scene, VW = s.scale.width;
+    const ev = this.def.events;
+    if (ev.includes('rain')) {
+      this.rain = s.add.particles(0, 0, 'items', { frame: 'rain', x: { min: -100, max: VW + 100 }, y: -20, lifespan: 1100, speedY: { min: 520, max: 700 }, speedX: { min: 90, max: 140 }, scale: { min: 0.7, max: 1.3 }, alpha: { start: 0.5, end: 0.1 }, quantity: this.def.theme === 'centro' ? 3 : 1, frequency: 24, rotate: -12 }).setScrollFactor(0).setDepth(DEPTH.rain);
+      s.time.addEvent({ delay: 14000, loop: true, callback: () => { if (Math.random() < 0.6) s.cameras.main.flash(120, 120, 140, 200, true); } });
+    }
+    const hazeColor = { centro: 0xff3fa4, industrial: 0xff8040, metro: 0x80c0ff, entretenimento: 0xff40c0, complexo: 0xff3040 }[this.def.theme];
+    this.haze = s.add.rectangle(0, 0, VW, GAME_HEIGHT, hazeColor, 0.04).setOrigin(0).setScrollFactor(0).setDepth(DEPTH.mid + 1).setBlendMode(Phaser.BlendModes.ADD);
+    s.tweens.add({ targets: this.haze, alpha: 0.09, duration: 2200, yoyo: true, repeat: -1, ease: 'Sine.InOut' });
+    if (ev.includes('steam')) {
+      s.time.addEvent({ delay: 1400, loop: true, callback: () => {
+        const cam = s.cameras.main;
+        const near = this.steamSpots.filter(x => x > cam.scrollX - 100 && x < cam.scrollX + VW + 100);
+        const x = near.length ? Phaser.Math.RND.pick(near) : cam.scrollX + Phaser.Math.Between(100, VW - 100);
+        const st = s.add.image(x + Phaser.Math.Between(-30, 30), FLOOR_TOP - 20, 'props', 'steam').setDepth(DEPTH.wallDecor + 1).setAlpha(0.7).setScale(0.6);
+        s.tweens.add({ targets: st, y: FLOOR_TOP - 140, scale: 1.6, alpha: 0, duration: 1800, ease: 'Quad.Out', onComplete: () => st.destroy() });
+      } });
+    }
+    if (ev.includes('sparks')) {
+      s.time.addEvent({ delay: 2600, loop: true, callback: () => {
+        const cam = s.cameras.main;
+        s.effects.burst(cam.scrollX + Phaser.Math.Between(80, VW - 80), Phaser.Math.Between(120, 260), 0xffd84a, 10, 180);
+        s.cameras.main.flash(60, 255, 220, 120, true);
+      } });
+    }
+    if (ev.includes('party')) {
+      s.add.particles(0, 0, 'items', { frame: ['spark_0', 'spark_1'], x: { min: 0, max: VW }, y: { min: 0, max: 300 }, lifespan: 900, speedY: { min: 10, max: 40 }, scale: { start: 0.35, end: 0 }, alpha: { start: 0.9, end: 0 }, tint: [0xff3fa4, 0x2ee6ff, 0xffd84a, 0x80ff80], quantity: 1, frequency: 120, blendMode: Phaser.BlendModes.ADD }).setScrollFactor(0).setDepth(DEPTH.mid + 2);
+      s.time.addEvent({ delay: 500, loop: true, callback: () => { this.haze?.setFillStyle(Phaser.Math.RND.pick([0xff3fa4, 0x2ee6ff, 0xffd84a, 0x8040ff]), 0.06); } });
+    }
+    if (ev.includes('alarm')) {
+      const flash = s.add.rectangle(0, 0, VW, GAME_HEIGHT, 0xff2020, 0).setOrigin(0).setScrollFactor(0).setDepth(DEPTH.mid + 2).setBlendMode(Phaser.BlendModes.ADD);
+      s.time.addEvent({ delay: 2400, loop: true, callback: () => { s.tweens.add({ targets: flash, alpha: 0.12, duration: 300, yoyo: true }); } });
+    }
+    if (ev.includes('train')) {
+      this.train = s.add.image(-900, GAME_HEIGHT - 44, 'props', 'train').setOrigin(0, 1).setDepth(DEPTH.front + 1).setScrollFactor(0).setVisible(false).setScale(1.15);
+      s.time.addEvent({ delay: 16000, startAt: 6000, loop: true, callback: () => this.runTrain() });
+    }
+  }
+
+  /** Metro event: warning flashes, then a train crosses the foreground tracks. Anyone at the platform edge gets hit. */
+  private runTrain() {
+    const s = this.scene;
+    if (this.trainActive || s.finished) return;
+    this.trainActive = true;
+    s.events.emit('toast', '⚠ TREM CHEGANDO — AFASTE-SE DA BORDA');
+    s.audio.play('alarm');
+    const warn = s.add.rectangle(0, GAME_HEIGHT - 70, s.scale.width, 70, 0xffd84a, 0.25).setOrigin(0).setScrollFactor(0).setDepth(DEPTH.front + 2);
+    s.tweens.add({ targets: warn, alpha: 0, duration: 250, yoyo: true, repeat: 5, onComplete: () => warn.destroy() });
+    s.time.delayedCall(1600, () => {
+      s.audio.play('train');
+      const tr = this.train!;
+      const w = s.scale.width;
+      tr.setVisible(true).setX(w + 100);
+      s.cameras.main.shake(2200, 0.003);
+      s.tweens.add({ targets: tr, x: -tr.displayWidth - 200, duration: 2400, ease: 'Linear', onUpdate: () => {
+        const edge = s.arena.zMax - 16;
+        for (const f of [s.player, ...s.enemies, ...(s.boss.active ? [s.boss] : [])]) {
+          if (f.alive && f.z > edge && f.h < 30 && !f.invulnerable) s.damage.applyDirect(f, { damage: 18, knockback: 420, launch: 360, heavy: true, dir: -1, hitstop: 0, source: null, sfx: 'hit', point: { x: f.x, y: f.z - 40 } });
+        }
+      }, onComplete: () => { tr.setVisible(false); this.trainActive = false; } });
+    });
+  }
+
+  update() {
+    const cam = this.scene.cameras.main;
+    this.far.tilePositionX = cam.scrollX * 0.3;
+    this.mid.tilePositionX = cam.scrollX;
+    this.floor.tilePositionX = cam.scrollX;
+    if (this.front) this.front.tilePositionX = cam.scrollX * 1.15;
+  }
+}

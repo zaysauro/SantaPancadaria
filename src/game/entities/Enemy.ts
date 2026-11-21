@@ -3,15 +3,16 @@ import { Fighter } from './Fighter';
 import { ENEMIES, type EnemyKind, type EnemyStats } from '../config/EnemyConfig';
 import type { AttackDef } from '../config/CharacterStats';
 import type { HitInfo } from '../combat/DamageSystem';
-import type { CityScene } from '../scenes/CityScene';
-import { DEPTH } from '../GameConfig';
+import type { StageScene } from '../scenes/StageScene';
+import { DEPTH_SPEED_RATIO } from '../GameConfig';
+import { WEAPONS } from '../config/Weapons';
 
-type EState = 'idle' | 'patrol' | 'chase' | 'retreat' | 'attack' | 'throw' | 'hurt' | 'knockdown' | 'lying' | 'getup' | 'dead';
+type EState = 'approach' | 'circle' | 'retreat' | 'attack' | 'throw' | 'hurt' | 'knockdown' | 'lying' | 'getup' | 'dead' | 'wait';
 
 /**
- * Street enemies with a small state machine: patrol → chase → attack, plus
- * hurt / knockdown / getup reactions. The ranged variant keeps its distance and
- * throws bottles. Behaviour parameters come from EnemyConfig.
+ * Street enemies. Depth-aware AI: align with the player's lane, close in,
+ * attack when the arena director grants an attack slot, otherwise circle,
+ * flank to the other side or hang back. Ranged variants keep their distance.
  */
 export class Enemy extends Fighter {
   readonly side = 'enemy' as const;
@@ -19,28 +20,37 @@ export class Enemy extends Fighter {
   declare state: EState;
   private attackDef: AttackDef | null = null;
   private attackStart = 0;
-  private hitSet = new Set<Fighter>();
+  private hitSet = new Set<import('../combat/Hitbox').Hittable>();
   private nextAttackAt = 0;
   private nextThrowAt = 0;
+  private nextDecisionAt = 0;
   private thrown = false;
-  private aggro = false;
-  private patrolDir = 1;
-  private idleUntil = 0;
   private hitsTaken = 0;
   private dying = false;
+  private circleDir = Math.random() < 0.5 ? -1 : 1;
+  private targetZOffset = 0;
+  private preferredSide = 0;
+  private waitUntil = 0;
+  hasSlot = false;
+  private weaponSprite: Phaser.GameObjects.Image | null = null;
+  hasWeapon: boolean;
+  private healthBar: Phaser.GameObjects.Graphics | null = null;
 
-  constructor(scene: CityScene, x: number, y: number, kind: EnemyKind, private patrolMin: number, private patrolMax: number) {
+  constructor(scene: StageScene, x: number, z: number, kind: EnemyKind) {
     const st = ENEMIES[kind];
-    super(scene, x, y, st.atlas, st.prefix, st.prefix, st.scale, st.body.w, st.body.h, st.hp);
+    super(scene, x, z, st.atlas, st.atlas, st.atlas, st.scale, st.body.w, st.body.h, st.hp);
     this.stats = st;
     this.color = 0xffb060;
-    this.sprite.setDepth(DEPTH.enemy);
-    this.body.setCollideWorldBounds(true);
-    this.body.setDragX(900);
+    this.weight = st.weight;
     this.facing = -1;
-    this.setState('patrol');
+    this.hasWeapon = !!st.weapon;
+    if (st.weapon) this.weaponSprite = scene.add.image(x, z, 'items', WEAPONS[st.weapon].frame).setOrigin(0.15, 0.5);
+    if (st.miniBoss) this.healthBar = scene.add.graphics();
+    this.setState('approach');
     this.play('walk');
-    this.nextThrowAt = scene.time.now + 800;
+    this.nextThrowAt = scene.time.now + 900;
+    this.nextDecisionAt = scene.time.now + 300;
+    this.preferredSide = Math.random() < 0.5 ? -1 : 1;
   }
 
   get target() { return this.scene.player; }
@@ -50,92 +60,84 @@ export class Enemy extends Fighter {
     this.hp -= info.damage;
     this.hitsTaken++;
     this.scene.events.emit('enemy-hit', this);
-    const heavyEnough = info.heavy || this.hp <= 0 || (!this.stats.armor && this.hitsTaken % 4 === 0);
     this.face(-info.dir);
+    const heavyEnough = info.heavy || this.hp <= 0 || (!this.stats.armor && this.hitsTaken % 4 === 0);
     if (this.hp <= 0) {
-      this.attackDef = null;
+      this.attackDef = null; this.releaseSlot();
       this.alive = false; this.setState('dead'); this.dying = false;
-      this.body.setVelocity(info.dir * Math.max(240, info.knockback), Math.min(-300, info.launch));
+      this.vx = info.dir * Math.max(240, info.knockback) / this.weight; this.vh = Math.max(300, info.launch); this.vz = 0;
       this.play('knockdown', false, 'hit', 'crouch');
       this.scene.audio.play('enemy_down');
+      if (this.hasWeapon && this.stats.weapon) { this.scene.weapons.drop(this.stats.weapon, this.x, this.z); this.hasWeapon = false; this.weaponSprite?.setVisible(false); }
       this.scene.onEnemyKilled(this);
       return true;
     }
     if (heavyEnough) {
-      this.attackDef = null;
+      this.attackDef = null; this.releaseSlot();
       this.setState('knockdown');
-      this.body.setVelocity(info.dir * info.knockback, Math.min(-200, info.launch));
+      this.vx = info.dir * info.knockback / this.weight; this.vh = Math.max(220, info.launch); this.vz = 0;
       this.play('knockdown', false, 'hit', 'crouch');
     } else if (this.stats.armor) {
-      // armored: flash only, tiny push, keeps acting
-      this.body.setVelocityX(info.dir * info.knockback * 0.2);
+      this.vx = info.dir * info.knockback * 0.15;
       if (this.state !== 'attack') { this.setState('hurt'); this.hitstunUntil = this.now + 120; this.play('hit', false, 'crouch'); }
     } else {
-      this.attackDef = null;
+      this.attackDef = null; this.releaseSlot();
       this.setState('hurt');
       this.hitstunUntil = this.now + 300;
-      this.body.setVelocity(info.dir * info.knockback, info.launch * 0.5);
+      this.vx = info.dir * info.knockback / this.weight; this.vz = 0;
       this.play('hit', false, 'crouch');
     }
     this.flash(0xffffff, 1);
     return true;
   }
 
+  private releaseSlot() { if (this.hasSlot) { this.scene.director.releaseSlot(this); this.hasSlot = false; } }
+
   private startAttack(def: AttackDef) {
     this.attackDef = def; this.attackStart = this.now; this.hitSet.clear();
     this.setState('attack');
     this.playTimed(def.anim, def.frames, def.duration, 'punch');
-    this.body.setVelocityX(this.facing * def.lunge);
+    this.vx = this.facing * def.lunge; this.vz = 0;
     this.nextAttackAt = this.now + def.duration + this.stats.attackCooldown;
   }
 
   private startThrow() {
     this.setState('throw'); this.thrown = false; this.attackStart = this.now;
     this.playTimed('punch', [1, 3], 520, 'punch');
-    this.body.setVelocityX(0);
+    this.vx = 0; this.vz = 0;
     this.nextThrowAt = this.now + this.stats.ranged!.interval + Phaser.Math.Between(-200, 300);
   }
 
-  private groundAhead(dir: number) {
-    return this.scene.hasGroundAt(this.feetX + dir * (this.body.width / 2 + 14), this.feetY + 6);
+  protected onLand(_hard: boolean) {
+    if (this.state === 'knockdown') { this.setState('lying'); this.vx = 0; this.play('lying', false, 'knockdown', 'crouch'); this.scene.effects.dust(this.x, this.z, -this.facing, 1); }
+    if (this.state === 'dead' && !this.dying) {
+      this.dying = true; this.vx = 0;
+      this.play('lying', false, 'knockdown', 'crouch');
+      this.scene.effects.dust(this.x, this.z, -this.facing, 1);
+      this.scene.tweens.add({ targets: [this.sprite, this.shadow], alpha: 0, delay: 600, duration: 500, onComplete: () => this.destroy() });
+      this.scene.time.delayedCall(1100, () => this.scene.removeEnemy(this));
+    }
   }
 
-  update(time: number) {
-    const body = this.body;
+  update(time: number, delta: number) {
+    const dt = delta / 1000;
     const p = this.target;
-    const dx = p.feetX - this.feetX, dist = Math.abs(dx), dy = p.feetY - this.feetY;
-    const grounded = this.grounded;
+    const dx = p.x - this.x, dist = Math.abs(dx), dz = p.z - this.z;
     const st = this.stats;
+    const drag = this.grounded ? 900 : 200;
 
     switch (this.state) {
-      case 'dead': {
-        if (grounded && this.stateTime > 220 && !this.dying) {
-          this.dying = true; body.setVelocityX(0);
-          this.play('lying', false, 'knockdown', 'crouch');
-          this.scene.tweens.add({ targets: this.sprite, alpha: 0, delay: 500, duration: 500, onComplete: () => this.destroy() });
-          this.scene.time.delayedCall(1000, () => this.scene.removeEnemy(this));
-          body.enable = false;
-        }
-        break;
-      }
-      case 'knockdown':
-        if (grounded && this.stateTime > 200) { this.setState('lying'); body.setVelocityX(0); this.play('lying', false, 'knockdown', 'crouch'); this.scene.effects.dust(this.feetX, this.feetY, -this.facing, 1); }
-        break;
-      case 'lying':
-        if (this.stateTime > 700) { this.setState('getup'); this.play('crouch', false, 'idle'); this.invulnerableUntil = time + 600; }
-        break;
-      case 'getup':
-        if (this.stateTime > 350) { this.setState('idle'); this.idleUntil = time + 200; }
-        break;
-      case 'hurt':
-        if (time >= this.hitstunUntil) this.setState('idle');
-        break;
+      case 'dead': break;
+      case 'knockdown': break;
+      case 'lying': if (this.stateTime > 700) { this.setState('getup'); this.play('crouch', false, 'idle'); this.invulnerableUntil = time + 600; } break;
+      case 'getup': if (this.stateTime > 350) { this.setState('wait'); this.waitUntil = time + 200; } break;
+      case 'hurt': if (time >= this.hitstunUntil) this.setState('wait'); break;
       case 'attack': {
         const def = this.attackDef!;
         const t = time - this.attackStart;
-        if (t >= def.activeFrom && t <= def.activeTo) this.scene.damage.resolve(this, def, [p], this.hitSet);
-        if (t > def.activeFrom + 40) body.setVelocityX(body.velocity.x * 0.9);
-        if (t >= def.duration) { this.setState('idle'); this.idleUntil = time + 150; }
+        if (t >= def.activeFrom && t <= def.activeTo) this.scene.damage.resolve(this, def, [p], this.hitSet, 1, this.hasWeapon && st.weapon ? WEAPONS[st.weapon].reach * 0.5 : 0);
+        if (t > def.activeFrom + 40) this.vx *= 0.9;
+        if (t >= def.duration) { this.releaseSlot(); this.setState('wait'); this.waitUntil = time + 250 + Math.random() * 300; }
         break;
       }
       case 'throw': {
@@ -143,75 +145,112 @@ export class Enemy extends Fighter {
         if (t > 260 && !this.thrown) {
           this.thrown = true;
           const r = st.ranged!;
-          const vx = Math.sign(dx || 1) * r.speed;
-          const vy = -Math.abs(dx) * 0.55 - 120 + Math.min(0, dy);
-          this.scene.projectiles.spawn({ x: this.feetX + this.facing * 20, y: this.feetY - 80, vx, vy: Phaser.Math.Clamp(vy, -520, -80), texture: 'items', frame: 'bottle', side: 'enemy', damage: r.damage, gravity: true, lifetime: 2600, scale: 1.1, pierce: false, flipX: vx < 0, tint: 0xffffff, knockback: 180, launch: -120, heavy: false, spin: 9 });
+          const dir = Math.sign(dx || 1);
+          this.scene.projectiles.spawn({ x: this.x + this.facing * 20, z: this.z, h: 80, vx: dir * r.speed, vz: dz * 0.9, vh: Math.max(40, dist * 0.55 - 60), texture: 'items', frame: 'bottle', side: 'enemy', damage: r.damage, gravity: true, lifetime: 2600, scale: 1.1, pierce: false, flipX: dir < 0, tint: 0xffffff, knockback: 180, launch: 0, heavy: false, spin: 9, shatter: true });
           this.scene.audio.play('throw');
         }
-        if (t >= 520) { this.setState('idle'); this.idleUntil = time + 120; }
+        if (t >= 520) { this.setState('wait'); this.waitUntil = time + 200; }
         break;
       }
       default: {
-        // perception
-        if (!this.aggro && dist < st.aggroRange && Math.abs(dy) < 180 && p.alive) { this.aggro = true; this.scene.events.emit('enemy-aggro', this); }
-        if (!p.alive) this.aggro = false;
-        if (this.aggro) {
-          this.face(Math.sign(dx) || this.facing);
-          if (st.ranged) this.updateRanged(time, dx, dist, dy, grounded);
-          else this.updateMelee(time, dx, dist, dy, grounded);
-        } else {
-          this.updatePatrol(time, grounded);
-        }
+        if (!p.alive) { this.vx = 0; this.vz = 0; this.play('idle', true); break; }
+        this.face(Math.sign(dx) || this.facing);
+        if (st.ranged) this.updateRanged(time, dx, dist, dz);
+        else this.updateMelee(time, dx, dist, dz);
       }
     }
+    this.separate();
+    this.integrate(dt, (this.state === 'approach' || this.state === 'circle' || this.state === 'retreat') ? 0 : drag);
     this.syncSprite();
-  }
-
-  private updatePatrol(time: number, grounded: boolean) {
-    const body = this.body;
-    if (time < this.idleUntil) { body.setVelocityX(0); this.play('idle', true); this.setState('idle'); return; }
-    this.setState('patrol');
-    const dir = this.patrolDir;
-    const atEdge = (dir > 0 && this.feetX > this.patrolMax) || (dir < 0 && this.feetX < this.patrolMin) || body.blocked.left || body.blocked.right || (grounded && !this.groundAhead(dir));
-    if (atEdge) { this.patrolDir *= -1; this.idleUntil = time + Phaser.Math.Between(500, 1400); body.setVelocityX(0); return; }
-    this.face(dir);
-    body.setVelocityX(dir * this.stats.speed * 0.8);
-    this.play('walk', true, 'run');
-  }
-
-  private updateMelee(time: number, dx: number, dist: number, dy: number, grounded: boolean) {
-    const body = this.body, st = this.stats;
-    const dir = Math.sign(dx) || 1;
-    if (dist <= st.attackRange && Math.abs(dy) < 60) {
-      body.setVelocityX(0);
-      if (time >= this.nextAttackAt) { this.startAttack(st.attack); return; }
-      this.setState('idle'); this.play('idle', true);
-      return;
+    if (this.weaponSprite) {
+      const swinging = this.state === 'attack';
+      const t = swinging ? Phaser.Math.Clamp((time - this.attackStart) / (this.attackDef?.duration ?? 1), 0, 1) : 0;
+      const angle = swinging ? Phaser.Math.Linear(-110, 30, t) : -70;
+      this.weaponSprite.setPosition(this.x + this.facing * 16, this.z - this.h - 62).setAngle(this.facing * angle).setFlipX(this.facing < 0).setDepth(this.z + 0.1).setVisible(this.hasWeapon && this.alive);
     }
-    if (time < this.idleUntil) { body.setVelocityX(0); this.play('idle', true); return; }
-    if (grounded && !this.groundAhead(dir)) { body.setVelocityX(0); this.play('idle', true); this.setState('idle'); return; }
-    const far = dist > 170;
-    body.setVelocityX(dir * (far ? st.runSpeed : st.speed));
-    this.setState('chase');
-    this.play(far ? 'run' : 'walk', true, 'walk');
+    if (this.healthBar) {
+      const g = this.healthBar; g.clear();
+      if (this.alive) { g.fillStyle(0x070b19, 0.7).fillRect(this.x - 30, this.z - this.h - 150, 60, 7); g.fillStyle(0xff5a3c, 1).fillRect(this.x - 29, this.z - this.h - 149, 58 * Math.max(0, this.hp / this.maxHp), 5); g.setDepth(this.z + 0.2); }
+    }
   }
 
-  private updateRanged(time: number, dx: number, dist: number, dy: number, grounded: boolean) {
-    const body = this.body, st = this.stats, r = st.ranged!;
-    const dir = Math.sign(dx) || 1;
-    if (dist <= st.attackRange && Math.abs(dy) < 60 && time >= this.nextAttackAt) { body.setVelocityX(0); this.startAttack(st.attack); return; }
-    let move = 0;
-    if (dist < r.minDist) move = -dir; else if (dist > r.maxDist) move = dir;
-    if (move !== 0 && grounded && !this.groundAhead(move)) move = 0;
-    if (move === 0) {
-      body.setVelocityX(0);
-      if (time >= this.nextThrowAt && Math.abs(dy) < 220) { this.startThrow(); return; }
-      this.setState('idle'); this.play('idle', true);
+  /** Keep enemies from stacking on the same spot. */
+  private separate() {
+    for (const o of this.scene.enemies) {
+      if (o === this || !o.alive) continue;
+      const ddx = this.x - o.x, ddz = this.z - o.z;
+      if (Math.abs(ddx) < 36 && Math.abs(ddz) < 14) { this.x += Math.sign(ddx || (Math.random() - 0.5)) * 0.8; this.z += Math.sign(ddz || (Math.random() - 0.5)) * 0.6; }
+    }
+  }
+
+  private moveToward(tx: number, tz: number, speed: number, dt = 1) {
+    void dt;
+    const ddx = tx - this.x, ddz = tz - this.z;
+    const d = Math.hypot(ddx, ddz);
+    if (d < 4) { this.vx = 0; this.vz = 0; return true; }
+    this.vx = (ddx / d) * speed; this.vz = (ddz / d) * speed * DEPTH_SPEED_RATIO;
+    return false;
+  }
+
+  private updateMelee(time: number, dx: number, dist: number, dz: number) {
+    const st = this.stats, p = this.target;
+    const aligned = Math.abs(dz) < 18;
+    const inRange = dist <= st.attackRange + (this.hasWeapon ? 20 : 0) && aligned;
+    if (this.state === 'wait') { this.vx = 0; this.vz = 0; this.play('idle', true); if (time >= this.waitUntil) this.setState('approach'); return; }
+    if (inRange && this.hasSlot) {
+      this.vx = 0; this.vz = 0;
+      if (time >= this.nextAttackAt && p.state !== 'lying' && p.state !== 'getup') {
+        const def = st.attack2 && Math.random() < 0.4 ? st.attack2 : st.attack;
+        this.startAttack(def); return;
+      }
+      this.play('idle', true); return;
+    }
+    if (time >= this.nextDecisionAt) {
+      this.nextDecisionAt = time + 450 + Math.random() * 400;
+      if (!this.hasSlot && dist < 260 && Math.random() < st.aggression) this.hasSlot = this.scene.director.requestSlot(this);
+      if (!this.hasSlot && Math.random() < 0.25) this.circleDir *= -1;
+      if (!this.hasSlot && Math.random() < 0.2) this.preferredSide *= -1;
+      this.targetZOffset = Phaser.Math.Between(-30, 30);
+    }
+    if (this.hasSlot) {
+      // close in on the player's lane from the current side
+      const side = Math.sign(this.x - p.x) || this.preferredSide;
+      const goalX = p.x + side * (st.attackRange - 14);
+      const far = dist > 220;
+      this.setState('approach');
+      this.moveToward(goalX, p.z, far ? st.runSpeed : st.speed);
+      this.play(far ? 'run' : 'walk', true, 'walk');
     } else {
-      body.setVelocityX(move * st.speed);
-      this.face(dir); // keep facing the player while backing off
-      this.setState(move === dir ? 'chase' : 'retreat');
-      this.play('walk', true);
+      // hold a position around the player: other side (flank) or same side at distance
+      const side = this.preferredSide;
+      const goalX = p.x + side * 150;
+      const goalZ = Phaser.Math.Clamp(p.z + this.targetZOffset + this.circleDir * 26, this.scene.arena.zMin, this.scene.arena.zMax);
+      this.setState('circle');
+      const arrived = this.moveToward(goalX, goalZ, st.speed * 0.9);
+      this.play(arrived ? 'idle' : 'walk', true);
     }
   }
+
+  private updateRanged(time: number, dx: number, dist: number, dz: number) {
+    const st = this.stats, r = st.ranged!, p = this.target;
+    if (this.state === 'wait') { this.vx = 0; this.vz = 0; this.play('idle', true); if (time >= this.waitUntil) this.setState('approach'); return; }
+    if (dist <= st.attackRange && Math.abs(dz) < 18 && time >= this.nextAttackAt) { this.startAttack(st.attack); return; }
+    const dir = Math.sign(dx) || 1;
+    let goalX = this.x;
+    if (dist < r.minDist) goalX = p.x - dir * (r.minDist + 40);
+    else if (dist > r.maxDist) goalX = p.x - dir * (r.maxDist - 40);
+    const goalZ = Phaser.Math.Clamp(p.z + Math.sign(this.z - p.z || 1) * 40, this.scene.arena.zMin, this.scene.arena.zMax);
+    if (goalX !== this.x) {
+      this.setState(dist < r.minDist ? 'retreat' : 'approach');
+      this.moveToward(goalX, goalZ, st.speed);
+      this.face(dir);
+      this.play('walk', true);
+    } else {
+      this.vx = 0; this.vz = 0;
+      if (time >= this.nextThrowAt && Math.abs(dz) < 140) { this.startThrow(); return; }
+      this.setState('wait'); this.waitUntil = time + 100; this.play('idle', true);
+    }
+  }
+
+  destroy() { this.weaponSprite?.destroy(); this.healthBar?.destroy(); super.destroy(); }
 }

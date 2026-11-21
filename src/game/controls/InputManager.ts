@@ -1,6 +1,6 @@
 import Phaser from 'phaser';
 
-export type Action = 'left' | 'right' | 'jump' | 'dash' | 'attack' | 'special' | 'switch' | 'restart' | 'mute' | 'pause';
+export type Action = 'left' | 'right' | 'up' | 'down' | 'jump' | 'dash' | 'attack' | 'special' | 'switch' | 'restart' | 'mute' | 'pause';
 
 /**
  * Unified input: keyboard (A/D/arrows, SPACE, SHIFT, J, K, T, R, M) plus a virtual
@@ -9,13 +9,13 @@ export type Action = 'left' | 'right' | 'jump' | 'dash' | 'attack' | 'special' |
  */
 export class InputManager {
   private keys: Record<string, Phaser.Input.Keyboard.Key[]> = {};
-  private touch: Record<Action, boolean> = { left: false, right: false, jump: false, dash: false, attack: false, special: false, switch: false, restart: false, mute: false, pause: false };
+  private touch: Record<Action, boolean> = { left: false, right: false, up: false, down: false, jump: false, dash: false, attack: false, special: false, switch: false, restart: false, mute: false, pause: false };
   private prev: Record<Action, boolean> = { ...this.touch };
   private cur: Record<Action, boolean> = { ...this.touch };
   /** Buffered presses (ms timestamps) so taps slightly before landing still register. */
   private buffer: Partial<Record<Action, number>> = {};
   /** Latched presses: a key/touch that goes down and up inside one frame still counts. */
-  private pending: Record<Action, boolean> = { left: false, right: false, jump: false, dash: false, attack: false, special: false, switch: false, restart: false, mute: false, pause: false };
+  private pending: Record<Action, boolean> = { left: false, right: false, up: false, down: false, jump: false, dash: false, attack: false, special: false, switch: false, restart: false, mute: false, pause: false };
   enabled = true;
 
   constructor(private scene: Phaser.Scene) {
@@ -27,7 +27,9 @@ export class InputManager {
     };
     add('left', [K.A, K.LEFT]);
     add('right', [K.D, K.RIGHT]);
-    add('jump', [K.SPACE, K.W, K.UP]);
+    add('up', [K.W, K.UP]);
+    add('down', [K.S, K.DOWN]);
+    add('jump', [K.SPACE]);
     add('dash', [K.SHIFT, K.L]);
     add('attack', [K.J, K.Z]);
     add('special', [K.K, K.X]);
@@ -63,4 +65,6 @@ export class InputManager {
     return false;
   }
   axis() { return (this.cur.right ? 1 : 0) - (this.cur.left ? 1 : 0); }
+  /** +1 = towards the camera (down the screen). */
+  axisY() { return (this.cur.down ? 1 : 0) - (this.cur.up ? 1 : 0); }
 }

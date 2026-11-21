@@ -1,14 +1,22 @@
-/** Global tuning constants for Santa Pancadaria. */
+/** Global tuning constants for Santa Pancadaria (beat 'em up edition). */
 export const GAME_WIDTH = 960;
 export const GAME_HEIGHT = 540;
-export const GRAVITY = 1700;
+/** Gravity for jump height (pixels/s²) in the vertical "h" axis. */
+export const GRAVITY = 1500;
 /** Atlas frames were exported with a standing height of 180px; in-game heroes are ~122px tall. */
 export const CHAR_SCALE = 0.68;
-export const GROUND_Y = 480; // top of the sidewalk in world coordinates
+/** Walkable floor band (screen y of the feet). Facades stand on FLOOR_TOP. */
+export const FLOOR_TOP = 340;
+export const FLOOR_BOTTOM = 520;
+/** Depth tolerance for a hit to connect (classic lane slack). */
+export const LANE_TOLERANCE = 26;
+/** Vertical (depth) movement is slower than horizontal, as in the classics. */
+export const DEPTH_SPEED_RATIO = 0.62;
 
 export const DEPTH = {
-  sky: -40, far: -30, mid: -20, wall: -15, decor: -10, ground: 0, platform: 5,
-  pickup: 12, enemy: 20, player: 25, projectile: 28, fx: 30, foreground: 40, rain: 45,
+  sky: -40, far: -30, mid: -20, wallDecor: -15, floor: -10, floorDecor: -5,
+  // entities use their z (340..520) as depth so they sort by depth
+  fx: 600, front: 700, rain: 750,
 } as const;
 
 export const COLORS = {

@@ -1,72 +1,71 @@
 import Phaser from 'phaser';
-import { DEPTH } from '../GameConfig';
-import type { CityScene } from '../scenes/CityScene';
+import { DEPTH, GRAVITY } from '../GameConfig';
+import type { StageScene } from '../scenes/StageScene';
 import type { Side } from './Fighter';
+import type { Hittable } from '../combat/Hitbox';
+import type { WeaponKind } from '../config/Weapons';
 
 export interface ProjectileSpec {
-  x: number; y: number; vx: number; vy: number; texture: string; frame: string; side: Side; damage: number;
+  x: number; z: number; h: number; vx: number; vh: number; texture: string; frame: string; side: Side; damage: number;
   gravity: boolean; lifetime: number; scale: number; pierce: boolean; flipX: boolean; tint: number;
-  knockback: number; launch: number; heavy: boolean; spin: number; groundHug?: boolean;
+  knockback: number; launch: number; heavy: boolean; spin: number; groundHug?: boolean; dropWeapon?: WeaponKind; shatter?: boolean; vz?: number;
 }
 
-/** Pooled projectiles for bottles, energy balls, crescents and ground shockwaves. */
+interface P { s: Phaser.GameObjects.Image; shadow: Phaser.GameObjects.Image; spec: ProjectileSpec; x: number; z: number; h: number; vx: number; vz: number; vh: number; born: number; hits: Set<Hittable> }
+
+/** Thrown bottles, weapons, energy balls, crescents and ground shockwaves in (x, z, h) space. */
 export class ProjectileManager {
-  readonly group: Phaser.Physics.Arcade.Group;
-  constructor(private scene: CityScene) {
-    this.group = scene.physics.add.group({ allowGravity: false, maxSize: 40 });
-  }
+  private list: P[] = [];
+  constructor(private scene: StageScene) {}
 
   spawn(spec: ProjectileSpec) {
-    let s = this.group.get(spec.x, spec.y, spec.texture, spec.frame) as Phaser.Physics.Arcade.Sprite | null;
-    if (!s) return null;
-    s.setActive(true).setVisible(true).setTexture(spec.texture, spec.frame).setScale(spec.scale).setFlipX(spec.flipX).setTint(spec.tint).setDepth(DEPTH.projectile).setAlpha(1).setAngle(0);
-    s.setBlendMode(spec.texture === 'items' && spec.frame.startsWith('ball') ? Phaser.BlendModes.ADD : Phaser.BlendModes.NORMAL);
-    const body = s.body as Phaser.Physics.Arcade.Body;
-    body.enable = true;
-    body.reset(spec.x, spec.y);
-    body.setAllowGravity(spec.gravity);
-    body.setSize(s.width * 0.6, s.height * 0.6, true);
-    body.setVelocity(spec.vx, spec.vy);
-    body.setBounce(0, 0);
-    s.setData({ spec, born: this.scene.time.now, hits: new Set<unknown>() });
-    return s;
+    const s = this.scene.add.image(spec.x, spec.z - spec.h, spec.texture, spec.frame).setScale(spec.scale).setFlipX(spec.flipX).setTint(spec.tint);
+    if (spec.texture === 'items' && spec.frame.startsWith('ball')) s.setBlendMode(Phaser.BlendModes.ADD);
+    const shadow = this.scene.add.image(spec.x, spec.z, 'items', 'shadow').setScale(0.5, 0.5).setAlpha(0.35);
+    const p: P = { s, shadow, spec, x: spec.x, z: spec.z, h: spec.h, vx: spec.vx, vz: spec.vz ?? 0, vh: spec.vh, born: this.scene.time.now, hits: new Set() };
+    this.list.push(p);
+    return p;
   }
 
-  update() {
+  update(dt: number) {
     const now = this.scene.time.now;
     const player = this.scene.player;
-    for (const obj of this.group.getChildren()) {
-      const s = obj as Phaser.Physics.Arcade.Sprite;
-      if (!s.active) continue;
-      const spec = s.getData('spec') as ProjectileSpec;
-      const body = s.body as Phaser.Physics.Arcade.Body;
-      if (spec.spin) s.angle += spec.spin;
-      else if (spec.gravity) s.setRotation(Math.atan2(body.velocity.y, body.velocity.x) + (spec.flipX ? Math.PI : 0));
-      if (spec.groundHug) { s.y = this.scene.groundTopAt(s.x) - 16; body.setVelocityY(0); }
-      const old = now - (s.getData('born') as number) > spec.lifetime;
-      const offWorld = s.x < -100 || s.x > this.scene.levelLength + 100 || s.y > 700;
-      const blocked = body.blocked.left || body.blocked.right || (body.blocked.down && !spec.groundHug);
-      if (old || offWorld || blocked) { this.kill(s, !old); continue; }
-      const rect = new Phaser.Geom.Rectangle(body.x, body.y, body.width, body.height);
-      const hits = s.getData('hits') as Set<unknown>;
-      const targets = spec.side === 'player' ? this.scene.hostiles() : [player];
+    for (const p of [...this.list]) {
+      const spec = p.spec;
+      p.x += p.vx * dt; p.z += p.vz * dt;
+      if (spec.gravity) { p.vh -= GRAVITY * dt; p.h += p.vh * dt; }
+      if (spec.spin) p.s.angle += spec.spin;
+      else if (spec.gravity) p.s.setRotation(Math.atan2(-p.vh, p.vx) * 0.5);
+      const a = this.scene.arena;
+      const offWorld = p.x < a.xMin - 120 || p.x > a.xMax + 120;
+      const landed = spec.gravity && p.h <= 0;
+      if (now - p.born > spec.lifetime || offWorld || landed) { this.kill(p, landed); continue; }
+      const targets: Hittable[] = spec.side === 'player' ? this.scene.hostiles() : [player];
       for (const t of targets) {
-        if (!t.alive || hits.has(t)) continue;
-        const br = new Phaser.Geom.Rectangle(t.body.x, t.body.y, t.body.width, t.body.height);
-        if (!Phaser.Geom.Intersects.RectangleToRectangle(rect, br)) continue;
-        const ok = this.scene.damage.applyDirect(t, { damage: spec.damage, knockback: spec.knockback, launch: spec.launch, heavy: spec.heavy, dir: Math.sign(body.velocity.x) || 1, hitstop: 0, source: null, sfx: 'hit', point: { x: s.x, y: s.y } });
-        hits.add(t);
+        if (!t.alive || p.hits.has(t) || t.invulnerable) continue;
+        if (Math.abs(t.z - p.z) > 30) continue;
+        if (Math.abs(t.x - p.x) > t.bodyW / 2 + 14) continue;
+        if (p.h > t.h + t.bodyH + 10 || p.h + 12 < t.h) continue;
+        const ok = this.scene.damage.applyDirect(t, { damage: spec.damage, knockback: spec.knockback, launch: spec.launch, heavy: spec.heavy, dir: Math.sign(p.vx) || 1, hitstop: 0, source: null, sfx: 'hit', point: { x: p.x, y: p.z - p.h } });
+        p.hits.add(t);
         if (ok && spec.side === 'player') { player.score += 5; player.addEnergy(2); }
-        if (!spec.pierce) { this.kill(s, true); break; }
+        if (!spec.pierce) { this.kill(p, false); break; }
       }
+      if (!this.list.includes(p)) continue;
+      p.s.setPosition(p.x, p.z - p.h).setDepth(p.z + 0.7);
+      p.shadow.setPosition(p.x, p.z + 2).setDepth(p.z - 0.8).setAlpha(Phaser.Math.Clamp(0.4 - p.h / 600, 0.05, 0.4));
     }
   }
 
-  private kill(s: Phaser.Physics.Arcade.Sprite, fx: boolean) {
-    if (fx) this.scene.effects.spark(s.x, s.y, 0xffffff, 0.7);
-    (s.body as Phaser.Physics.Arcade.Body).enable = false;
-    this.group.killAndHide(s);
+  private kill(p: P, landed: boolean) {
+    this.list = this.list.filter(q => q !== p);
+    const spec = p.spec;
+    if (spec.dropWeapon && landed) this.scene.weapons.drop(spec.dropWeapon, p.x, p.z, false);
+    else if (spec.shatter || (!spec.gravity && !spec.groundHug)) this.scene.effects.spark(p.x, p.z - Math.max(0, p.h), 0xffffff, 0.7);
+    if (spec.shatter) { this.scene.effects.shards(p.x, p.z - Math.max(0, p.h)); this.scene.audio.play('break'); }
+    p.s.destroy(); p.shadow.destroy();
   }
 
-  clear() { this.group.clear(true, true); }
+  clear() { for (const p of this.list) { p.s.destroy(); p.shadow.destroy(); } this.list = []; }
+  get count() { return this.list.length; }
 }
