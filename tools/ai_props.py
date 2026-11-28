@@ -27,7 +27,7 @@ DESC = {
 }
 SKIP = {'puddle', 'steam', 'graffiti_a', 'graffiti_b', 'graffiti_c', 'debris_0', 'debris_1', 'debris_2', 'debris_3', 'flag_off', 'flag_on', 'gate', 'arrow_sign'}
 
-def img2img(canvas: Image.Image, prompt: str, seed: int, denoise=0.55, steps=22, cfg=5.0) -> Image.Image:
+def img2img(canvas: Image.Image, prompt: str, seed: int, denoise=0.55, steps=16, cfg=5.0) -> Image.Image:
     B.ensure_comfy()
     name = f"prop_{uuid.uuid4().hex[:8]}.png"; canvas.convert('RGB').save(B.COMFY_IN / name)
     g = B.base_graph(prompt, seed, steps=steps, cfg=cfg)
@@ -44,9 +44,9 @@ def repaint(name: str, sprite: Image.Image, seed=5):
     out = OUT / f'{name}.png'
     if out.exists(): return
     # canvas: sprite scaled up (≥3x, max 640 on the long side) centred on dark grey
-    w, h = sprite.size; scale = min(640 / max(w, h), 4.0); scale = max(scale, 1.0)
+    w, h = sprite.size; scale = min(440 / max(w, h), 3.0); scale = max(scale, 1.0)
     big = sprite.resize((int(w * scale), int(h * scale)), Image.LANCZOS)
-    S = 768
+    S = 512
     canvas = Image.new('RGBA', (S, S), (70, 70, 74, 255)); ox, oy = (S - big.width) // 2, (S - big.height) // 2
     canvas.alpha_composite(big, (ox, oy))
     prompt = DESC.get(name, name.replace('_', ' ')) + ', ' + STYLE

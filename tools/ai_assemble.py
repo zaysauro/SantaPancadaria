@@ -53,6 +53,7 @@ def make_seamless(im: Image.Image, band_frac=0.14) -> Image.Image:
 
 # Painted sign boards (x, y, w, h) in final mid-layer pixels, per theme, and the words that replace the AI gibberish.
 SIGNS = {
+    'industrial': ([(440, 114, 68, 24)], ['PERIGO']),
     'complexo': ([(0, 28, 70, 30), (622, 80, 78, 32)], ['SETOR 9', 'RESTRITO']),
     'entretenimento': ([(0, 176, 132, 32), (150, 182, 134, 28), (298, 200, 264, 28), (584, 206, 124, 24), (720, 176, 96, 32), (612, 172, 82, 28)], ['BAR DA LUA', 'KARAOKÊ', 'SUSHI & CERVEJA', 'CLUBE NEON', 'SHOW', 'LIVE']),
     'centro': ([(0, 200, 112, 46), (150, 205, 130, 38), (298, 214, 112, 36), (440, 214, 130, 34), (596, 200, 166, 50), (788, 200, 28, 46)], ['PASTEL', 'LANCHES', 'BAR DO ZÉ', 'AÇAÍ', 'FARMÁCIA', '']),
