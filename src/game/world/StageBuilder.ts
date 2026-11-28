@@ -4,6 +4,15 @@ import type { StageDef } from './StageDefs';
 import type { StageScene } from '../scenes/StageScene';
 import { Destructible, DESTRUCTIBLES } from '../entities/Destructible';
 
+/** Static painted backdrop (sky, facades, floor) for menus and result screens. */
+export function addPaintedBackdrop(scene: Phaser.Scene, theme: string, width: number) {
+  const midH = (scene.textures.get(`${theme}_mid`).getSourceImage() as HTMLImageElement).height;
+  const sky = scene.add.tileSprite(0, 0, width, 540, `${theme}_sky`).setOrigin(0);
+  const mid = scene.add.tileSprite(0, FLOOR_TOP + 12 - midH, width, midH, `${theme}_mid`).setOrigin(0);
+  const floor = scene.add.tileSprite(0, FLOOR_TOP, width, 220, `${theme}_floor`).setOrigin(0);
+  return { sky, mid, floor };
+}
+
 /**
  * Builds a stage from its definition: sky, distant skyline (parallax), facade
  * wall, textured floor band, foreground strip, wall decorations, street props,
@@ -26,9 +35,12 @@ export class StageBuilder {
   build() {
     const s = this.scene, t = this.def.theme;
     const VW = s.scale.width;
-    this.sky = s.add.image(0, 0, `${t}_sky`).setOrigin(0).setScrollFactor(0).setDepth(DEPTH.sky).setDisplaySize(VW, GAME_HEIGHT);
-    this.far = s.add.tileSprite(0, 0, VW, 540, `${t}_far`).setOrigin(0).setScrollFactor(0).setDepth(DEPTH.far);
-    this.mid = s.add.tileSprite(0, 0, VW, 540, `${t}_mid`).setOrigin(0).setScrollFactor(0).setDepth(DEPTH.mid);
+    // painted layers: sky+skyline (slow parallax), facades with the sky cut out (street speed), floor band
+    const midTex = s.textures.get(`${t}_mid`).getSourceImage() as HTMLImageElement;
+    const midH = midTex.height;
+    this.far = s.add.tileSprite(0, 0, VW, 540, `${t}_sky`).setOrigin(0).setScrollFactor(0).setDepth(DEPTH.sky);
+    this.sky = this.far as unknown as Phaser.GameObjects.Image;
+    this.mid = s.add.tileSprite(0, FLOOR_TOP + 12 - midH, VW, midH, `${t}_mid`).setOrigin(0).setScrollFactor(0).setDepth(DEPTH.mid);
     this.floor = s.add.tileSprite(0, FLOOR_TOP, VW, 220, `${t}_floor`).setOrigin(0).setScrollFactor(0).setDepth(DEPTH.floor);
     if (s.textures.exists(`${t}_front`)) this.front = s.add.tileSprite(0, GAME_HEIGHT - 70, VW, 70, `${t}_front`).setOrigin(0).setScrollFactor(0).setDepth(DEPTH.front);
     s.game.events.on('relayout', this.onRelayout, this);
@@ -38,7 +50,7 @@ export class StageBuilder {
   }
 
   private onRelayout(w: number) {
-    this.sky.setDisplaySize(w, GAME_HEIGHT); this.far.setSize(w, 540); this.mid.setSize(w, 540); this.floor.setSize(w, 220); this.front?.setSize(w, 70);
+    this.far.setSize(w, 540); this.mid.setSize(w, this.mid.height); this.floor.setSize(w, 220); this.front?.setSize(w, 70);
     this.haze?.setSize(w, GAME_HEIGHT);
     this.rain?.updateConfig({ x: { min: -100, max: w + 100 } });
   }
@@ -149,7 +161,7 @@ export class StageBuilder {
 
   update() {
     const cam = this.scene.cameras.main;
-    this.far.tilePositionX = cam.scrollX * 0.3;
+    this.far.tilePositionX = cam.scrollX * 0.25;
     this.mid.tilePositionX = cam.scrollX;
     this.floor.tilePositionX = cam.scrollX;
     if (this.front) this.front.tilePositionX = cam.scrollX * 1.15;

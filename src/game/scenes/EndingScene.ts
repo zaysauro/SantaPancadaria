@@ -1,15 +1,14 @@
 import Phaser from 'phaser';
 import { AudioManager } from '../audio/AudioManager';
 import type { RunData } from './StageScene';
+import { addPaintedBackdrop } from '../world/StageBuilder';
 
 /** Ending after the fifth boss: credits roll and final score. */
 export class EndingScene extends Phaser.Scene {
   constructor() { super('Ending'); }
   create(d: { run: RunData }) {
     const W = this.scale.width, H = this.scale.height;
-    this.add.image(0, 0, 'centro_sky').setOrigin(0).setDisplaySize(W, H);
-    const mid = this.add.tileSprite(0, 0, W, 540, 'entretenimento_mid').setOrigin(0);
-    this.add.tileSprite(0, 340, W, 220, 'entretenimento_floor').setOrigin(0);
+    const { mid } = addPaintedBackdrop(this, 'entretenimento', W);
     this.add.rectangle(0, 0, W, H, 0x05070f, 0.55).setOrigin(0);
     this.cameras.main.fadeIn(800, 0, 0, 0);
     this.add.sprite(W / 2 - 110, 470, 'bruno', 'bruno/idle/0').setScale(0.9).play('bruno-victory');

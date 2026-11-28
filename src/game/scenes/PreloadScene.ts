@@ -25,7 +25,7 @@ export class PreloadScene extends Phaser.Scene {
     this.load.atlas('props', 'props/props.png', 'props/props.json');
     this.load.atlas('items', 'items/items.png', 'items/items.json');
     for (const t of THEMES) {
-      for (const layer of ['sky', 'far', 'mid', 'floor']) this.load.image(`${t}_${layer}`, `stages/${t}/${layer}.png`);
+      for (const layer of ['sky', 'mid', 'floor']) this.load.image(`${t}_${layer}`, `stages/${t}/${layer}.png`);
     }
     this.load.image('metro_front', 'stages/metro/front.png');
     this.load.image('portrait_bruno', 'ui/portrait_bruno.png');

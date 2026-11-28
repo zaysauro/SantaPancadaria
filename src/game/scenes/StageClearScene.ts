@@ -4,6 +4,7 @@ import type { RunData } from './StageScene';
 import type { StageDef } from '../world/StageDefs';
 import { STAGES } from '../world/StageDefs';
 import { unlockStage } from './MenuScene';
+import { addPaintedBackdrop } from '../world/StageBuilder';
 
 interface Data { run: RunData; stage: StageDef; time: number; coins: number; kills: number }
 
@@ -14,9 +15,7 @@ export class StageClearScene extends Phaser.Scene {
   create(d: Data) {
     const W = this.scale.width, H = this.scale.height;
     const t = d.stage.theme;
-    this.add.image(0, 0, `${t}_sky`).setOrigin(0).setDisplaySize(W, H);
-    const mid = this.add.tileSprite(0, 0, W, 540, `${t}_mid`).setOrigin(0);
-    this.add.tileSprite(0, 340, W, 220, `${t}_floor`).setOrigin(0);
+    const { mid } = addPaintedBackdrop(this, t, W);
     this.add.rectangle(0, 0, W, H, 0x05070f, 0.62).setOrigin(0);
     this.cameras.main.fadeIn(400, 0, 0, 0);
     const next = d.stage.id + 1;

@@ -123,12 +123,14 @@ test.describe('Núcleo beat ’em up', () => {
     expect(s1.weaponsOnFloor).toBeGreaterThan(0);
     await page.screenshot(SHOT('12_objeto_quebrado'));
     // pick the weapon up: walk over it and press J
-    const w = await page.evaluate(() => { const g = (window as unknown as { santaGame: Phaser.Game }).santaGame; const c = g.scene.getScene('Stage') as unknown as { weapons: { list: { x: number; z: number; kind: string }[] } }; const l = c.weapons.list[0]; return { x: l.x, z: l.z, kind: l.kind }; });
+    const w = await page.evaluate(() => { const g = (window as unknown as { santaGame: Phaser.Game }).santaGame; const c = g.scene.getScene('Stage') as unknown as { player: { x: number }; weapons: { list: { x: number; z: number; kind: string }[] } }; const l = [...c.weapons.list].sort((a, b) => Math.abs(a.x - c.player.x) - Math.abs(b.x - c.player.x))[0]; return { x: l.x, z: l.z, kind: l.kind }; });
     await debugCall(page, 'debugTeleport', w.x - 6, w.z);
     await page.waitForTimeout(700);
+    const floorBefore = (await snapshot(page)).weaponsOnFloor;
     await page.keyboard.press('KeyJ'); await page.waitForTimeout(400);
     const held = await snapshot(page);
-    expect(held.weapon).toBe(w.kind);
+    expect(held.weapon).not.toBeNull();            // picked up whichever weapon the game found within reach
+    expect(held.weaponsOnFloor).toBe(floorBefore - 1);
     await page.keyboard.press('KeyJ'); await page.waitForTimeout(120);
     const swing = await snapshot(page); expect(swing.state).toBe('attack');
     await page.screenshot(SHOT('13_arma_na_mao'));

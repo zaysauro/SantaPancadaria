@@ -3,6 +3,7 @@ import { type HeroId } from '../GameConfig';
 import { HEROES } from '../config/CharacterStats';
 import { AudioManager } from '../audio/AudioManager';
 import { STAGES } from '../world/StageDefs';
+import { addPaintedBackdrop } from '../world/StageBuilder';
 
 export function unlockedStages(): number { try { return Math.max(1, Math.min(5, Number(localStorage.getItem('sp_unlocked') ?? '1'))); } catch { return 1; } }
 export function unlockStage(n: number) { try { if (n > unlockedStages()) localStorage.setItem('sp_unlocked', String(Math.min(5, n))); } catch { /* ignore */ } }
@@ -22,10 +23,8 @@ export class MenuScene extends Phaser.Scene {
   create() {
     const W = this.scale.width, H = this.scale.height;
     this.starting = false;
-    this.add.image(0, 0, 'centro_sky').setOrigin(0).setDisplaySize(W, H);
-    this.far = this.add.tileSprite(0, 0, W, 540, 'centro_far').setOrigin(0);
-    this.mid = this.add.tileSprite(0, 0, W, 540, 'centro_mid').setOrigin(0);
-    this.add.tileSprite(0, 340, W, 220, 'centro_floor').setOrigin(0);
+    const bd = addPaintedBackdrop(this, 'centro', W);
+    this.far = bd.sky; this.mid = bd.mid;
     this.add.rectangle(0, 0, W, H, 0x060a1c, 0.5).setOrigin(0);
     this.add.particles(0, 0, 'items', { frame: 'rain', x: { min: -100, max: W + 100 }, y: -20, lifespan: 1100, speedY: { min: 500, max: 680 }, speedX: { min: 80, max: 130 }, scale: { min: 0.7, max: 1.2 }, alpha: { start: 0.45, end: 0.05 }, quantity: 2, frequency: 30, rotate: -12 });
     this.game.events.on('relayout', this.onRelayout, this);

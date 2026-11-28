@@ -5,3 +5,5 @@ dist
 art/work
 test-results
 playwright-report
+tools/__pycache__
+art/work/ai/logs
