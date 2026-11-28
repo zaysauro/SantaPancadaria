@@ -75,3 +75,14 @@ Playwright, `tests/e2e/gameplay.spec.ts` (22 testes) contra o servidor de desenv
 - Deployment Vercel: `dpl_2f5HjWDqWn652np8dTjsButAo6sn`, target production, estado READY, `githubCommitSha = 97a425d…`, aliases https://santa-pancadaria.vercel.app e https://santa-pancadaria-bruno-02a0.vercel.app. Mesmo projeto Vercel de sempre (`santa-pancadaria`, integração Git com `zaysauro/SantaPancadaria`, branch de produção `main`); nenhum projeto novo foi criado.
 - Verificação na URL pública: o HTML referencia `assets/index-CxJoXphH.js`, o mesmo hash do build local; `stages/metro/front.png`, `enemies/comandante.json` e `props/props.png` respondem 200; a suíte Playwright completa (22 testes) rodou com `BASE_URL=https://santa-pancadaria.vercel.app` e passou 22/22; a fase 4 foi aberta no navegador interno a partir da URL pública (`?stage=4&hero=miyuki`).
 - Este relatório e o README foram adicionados em um commit posterior apenas de documentação, que gera um deploy idêntico em código.
+
+## 7. Cenários pintados (atualização)
+
+O usuário rejeitou as fachadas procedurais ("chapado, parece Flash") e escolheu, entre quatro opções apresentadas com mockups (atual, cidade 3D procedural, híbrido, tudo pintado por IA), a opção **tudo pintado por IA**. Implementação:
+
+- `tools/ai_backdrops.py` fala com o ComfyUI local (SDXL RealVisXL, Apple Silicon, 2–5 min por imagem). Por tema gera o skyline com céu, a parede de fachadas e a textura do piso. As fachadas são geradas por img2img a partir da parede procedural antiga como guia, o que força a vista frontal paralela à câmera (texto puro insistia em perspectiva de rua).
+- `tools/ai_assemble.py` torna cada pintura tileável (crossfade de 14% da largura), recorta o céu das fachadas detectando a linha dos telhados por energia de alta frequência (ignorando chuva), redimensiona para a base na borda da calçada, cobre os letreiros inventados pelo modelo com neons legíveis em português (PASTEL, LANCHES, BAR DO ZÉ, AÇAÍ, FARMÁCIA; BAR DA LUA, KARAOKÊ, SUSHI & CERVEJA, CLUBE NEON, SHOW, LIVE; SETOR 9, RESTRITO), aplica gradação de cor por tema e desenha meio-fio e faixa no piso.
+- `tools/ai_props.py` repinta os objetos de rua por img2img (denoise 0,55) mantendo a silhueta original como máscara; `ai_props_atlas.py` funde no atlas. Objetos ainda não repintados mantêm a versão vetorial.
+- `StageBuilder`, menu, placar e final passaram a usar `sky` (rolagem 0,25), `mid` (rolagem 1,0, com alpha) e `floor`.
+
+Decisões honestas: o ComfyUI desta máquina é controlado por outro aplicativo que o desliga após 15 min ocioso; o gerador sobe uma instância própria quando a porta está fechada, sem tocar no supervisor nem no token daquele app. As texturas de piso usam prompt fotográfico porque o prompt "pintado" produzia manchas abstratas.

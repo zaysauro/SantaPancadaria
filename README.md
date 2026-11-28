@@ -68,7 +68,22 @@ tests/e2e/                          Playwright: gameplay (22 testes) e vídeos d
 
 ## Pipeline de arte
 
-Os personagens vêm das referências aprovadas em `art/reference/` (fundo xadrez desenhado, sem alpha). `tools/sprite_pipeline.py` + `sprite_export.py` recortam, normalizam a escala e geram atlases com pivô nos pés. Inimigos e chefes são variações de paleta dos heróis (`tools/enemy_recolor.py`). Cenários, objetos e itens são gerados proceduralmente em `tools/build_world_art.py` e `tools/build_stage_art.py`, com quantização para 256 cores.
+Os personagens vêm das referências aprovadas em `art/reference/` (fundo xadrez desenhado, sem alpha). `tools/sprite_pipeline.py` + `sprite_export.py` recortam, normalizam a escala e geram atlases com pivô nos pés. Inimigos e chefes são variações de paleta dos heróis (`tools/enemy_recolor.py`).
+
+**Cenários pintados (IA local).** Os fundos das cinco fases são pintados pelo ComfyUI instalado nesta máquina (checkpoint SDXL RealVisXL), sem serviços externos:
+
+```bash
+python3 tools/ai_backdrops.py            # por tema: skyline (txt2img), fachadas frontais (img2img guiado pela
+                                         # parede procedural de art/work/ai/guides) e textura de piso fotográfica
+python3 tools/ai_assemble.py centro industrial metro entretenimento complexo
+                                         # emenda tileável por crossfade, recorte do céu pela linha dos telhados
+                                         # (parallax real), letreiros em português sobre as letras inventadas,
+                                         # gradação de cor, meio-fio e faixa → public/assets/stages/<tema>/{sky,mid,floor}.png
+python3 tools/ai_props.py && python3 tools/ai_props_atlas.py
+                                         # repinta os objetos de rua por img2img usando o alpha original como máscara
+```
+
+O jogo desenha três camadas por fase: `sky` (céu + skyline, rola a 25%), `mid` (fachadas com alpha, rola a 100%, base na borda da calçada) e `floor` (faixa do chão). Os geradores procedurais antigos (`build_world_art.py`, `build_stage_art.py`) continuam no repositório como fonte dos guias e dos itens.
 
 ## Pesquisa de referência
 
