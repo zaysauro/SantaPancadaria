@@ -103,3 +103,13 @@ Decisões honestas: o ComfyUI desta máquina é controlado por outro aplicativo 
 **Cenários** — 35 objetos de rua remodelados em 3D com a mesma luz dos personagens; camada `Atmosphere` com reflexo molhado, sombreamento de profundidade, neblina, chuva em duas profundidades, primeiro plano em parallax, poças de luz e luz colorida sobre os lutadores; escala por profundidade (quem está mais perto da câmera aparece maior).
 
 **Limites honestos** — os modelos são procedurais (formas primitivas), não esculpidos: de perto têm aparência de bonecos articulados, e os rostos são simples (a ~130 px de altura isso pouco aparece). O bpy/Blender não pôde ser instalado nesta sessão, por isso o baker usa three.js no Chromium headless. Os cenários pintados de fundo foram mantidos; a camada 2.5D é aplicada em tempo real sobre eles.
+
+## 9. v0.4 — reskin 16-bit dos personagens e dos cenários (05/12/2026)
+
+Pedido: deixar os personagens 3D parecidos com os personagens 2D originais e refazer o visual do cenário.
+
+- **Personagens**: os modelos e as 29 animações continuam (a fluidez não muda), mas a renderização agora imita as folhas de `art/reference/`: cel-shading em 3 faixas, sombras arroxeadas e luz quente, cabeça e mãos maiores, olhos e óculos legíveis em tamanho de sprite. Cada quadro vira pixel art de verdade (1:1 no jogo, filtro "nearest"): paleta de 44 cores por personagem, linhas internas tiradas de um passe de profundidade e contorno escuro de 1 px. Sombras projetadas foram desligadas (geravam manchas nas faixas de luz).
+- **Objetos de rua**: mesmo tratamento (paleta de 40 cores por objeto, linhas e contorno).
+- **Cenários**: as cinco fases passaram por `tools/pixelize_stages.py` (paleta limitada, dither ordenado, linhas nas bordas fortes, gradação roxo/quente). As pinturas originais ficam em `art/stages_hd/`. O primeiro plano da camada de atmosfera agora tem silhuetas nítidas em vez de desfocadas, e o reflexo do chão ficou mais definido.
+- **Escalas**: `CHAR_SCALE = 1`; inimigos e chefes com escala 1 (os chefes grandes são renderizados maiores no baker). Menus e telas de resultado foram reajustados.
+- **Testes**: 29/29 passando (`PW_CHROMIUM=/opt/pw-browsers/chromium npx playwright test`), capturas atualizadas em `art/screenshots/`.

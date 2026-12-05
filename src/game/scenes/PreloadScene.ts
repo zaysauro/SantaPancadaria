@@ -35,6 +35,12 @@ export class PreloadScene extends Phaser.Scene {
 
   create() {
     makeFxTextures(this);
+    // 16-bit reskin: fighters, props and painted layers are pixel art drawn 1:1;
+    // nearest filtering keeps their pixels crisp under depth scale and squash.
+    const crisp = ['bruno', 'miyuki', 'props', ...ENEMY_ATLASES];
+    for (const key of this.textures.getTextureKeys()) {
+      if (crisp.includes(key) || /_(sky|far|mid|floor|front)$/.test(key)) this.textures.get(key).setFilter(Phaser.Textures.FilterMode.NEAREST);
+    }
     registerAtlasAnimations(this, 'bruno', 'bruno');
     registerAtlasAnimations(this, 'miyuki', 'miyuki');
     for (const e of ENEMY_ATLASES) registerAtlasAnimations(this, e, e);

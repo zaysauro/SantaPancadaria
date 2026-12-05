@@ -7,12 +7,13 @@ from pathlib import Path
 from PIL import Image
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from pngopt import save_png
-from pack_baked import downsample
+import pixelart
 
 ROOT = Path(__file__).resolve().parents[1]
 SRC = ROOT / 'art' / 'work' / 'baked_props'
 ATL = ROOT / 'public' / 'assets' / 'props'
 W = 2048
+SS = 4  # must match tools/baker/main.js
 # big background props are drawn smaller than life to match the painted facades
 SCALE = {'car_a': 0.56, 'car_b': 0.56, 'bus_stop': 0.72, 'container_a': 0.78, 'container_b': 0.78, 'forklift': 0.74, 'dumpster': 0.8, 'moto': 0.82, 'phone_booth': 0.85}
 
@@ -24,11 +25,16 @@ def main():
         r = f['frame']; frames[name] = sheet.crop((r['x'], r['y'], r['x'] + r['w'], r['y'] + r['h']))
     meta = json.loads((SRC / 'meta.json').read_text())
     for name in meta:
-        im = downsample(Image.open(SRC / f'{name}.png'), 2)
-        im = im.crop(im.getbbox())
+        col, dep = Image.open(SRC / f'{name}.png'), Image.open(SRC / f'{name}_d.png')
         k = SCALE.get(name, 1)
-        if k != 1: im = im.resize((round(im.width * k), round(im.height * k)), Image.LANCZOS)
-        frames[name] = im
+        if k != 1:   # scale at render resolution, so the pixel-art reduction stays on whole pixels
+            size = (round(col.width * k), round(col.height * k))
+            col, dep = col.resize(size, Image.BOX), dep.resize(size, Image.NEAREST)
+        info = meta[name] if isinstance(meta[name], dict) else {'drange': 600}
+        rgb, mask, d = pixelart.reduce(col, dep, SS, info['drange'])
+        pal = pixelart.palette_from([rgb[mask]], 40)
+        im = pixelart.finish(rgb, mask, d, pal)
+        frames[name] = im.crop(im.getbbox())
     names = sorted(frames, key=lambda n: -frames[n].height)
     x = y = shelf = 0; pos = {}
     for n in names:

@@ -32,11 +32,29 @@ function fabric(kind) {
   return t;
 }
 
+/** Rendering style: 'toon' gives the flat, banded look of the 16-bit sheets. */
+export const STYLE = { toon: true };
+let ramp = null;
+function toonRamp() {
+  if (ramp) return ramp;
+  // 3 hard light bands: core shadow, mid tone, lit
+  const data = new Uint8Array([100, 100, 100, 255, 182, 182, 182, 255, 255, 255, 255, 255]);
+  ramp = new THREE.DataTexture(data, 3, 1, THREE.RGBAFormat);
+  ramp.minFilter = ramp.magFilter = THREE.NearestFilter; ramp.generateMipmaps = false; ramp.needsUpdate = true;
+  return ramp;
+}
+
 export function mat(color, kind = 'cotton', o = {}) {
-  const m = new THREE.MeshStandardMaterial({
-    color: new THREE.Color(color), roughness: o.rough ?? (kind === 'leather' ? 0.45 : kind === 'skin' ? 0.62 : 0.86),
-    metalness: o.metal ?? 0, map: fabric(kind), bumpMap: fabric(kind), bumpScale: kind === 'skin' ? 0.2 : 0.8,
-  });
+  let m;
+  if (STYLE.toon) {
+    m = new THREE.MeshToonMaterial({ color: new THREE.Color(color), gradientMap: toonRamp() });
+    if (o.metal) m.color.multiplyScalar(1.05);
+  } else {
+    m = new THREE.MeshStandardMaterial({
+      color: new THREE.Color(color), roughness: o.rough ?? (kind === 'leather' ? 0.45 : kind === 'skin' ? 0.62 : 0.86),
+      metalness: o.metal ?? 0, map: fabric(kind), bumpMap: fabric(kind), bumpScale: kind === 'skin' ? 0.2 : 0.8,
+    });
+  }
   if (o.emissive) { m.emissive = new THREE.Color(o.emissive); m.emissiveIntensity = o.ei ?? 1; }
   return m;
 }
@@ -185,7 +203,7 @@ function dress(spec, J, k, b, L) {
   if (legs.belt) mesh(taper(hw * 1.02, hw * 1.02, 2.4 * k, { capTop: false, capBot: false }), mat(legs.belt, 'leather'), J.pelvis, [0, 8.5 * k, 0], [0.74 + belly * 0.12, 1, 1]);
 
   // ---------------- head ----------------
-  const hs = k * b.head * 1.08;
+  const hs = k * b.head * 1.2;            // chunky 16-bit proportions: big head
   const headMat = skin;
   mesh(sphere(10.2 * hs, 28, 20), headMat, J.head, [0.6 * hs, 10.5 * hs, 0], [1.0, 1.12, 0.84]);
   // jaw
@@ -199,9 +217,10 @@ function dress(spec, J, k, b, L) {
   const whiteMat = mat('#efe9e2', 'skin', { rough: 0.3 });
   const browMat = mat(spec.face?.brows ?? '#2a1a12', 'cotton');
   for (const z of [-1, 1]) {
-    mesh(sphere(1.25 * hs, 10, 8), whiteMat, J.head, [8.2 * hs, 11.4 * hs, z * 3.4 * hs], [0.6, 0.8, 1.1]);
-    mesh(sphere(0.8 * hs, 8, 6), eyeMat, J.head, [8.85 * hs, 11.4 * hs, z * 3.3 * hs]);
-    mesh(rbox(1.2 * hs, 1.0 * hs, 3.8 * hs, 0.4 * hs), browMat, J.head, [8.6 * hs, 13.6 * hs, z * 3.5 * hs], [1, 1, 1], [z * D(spec.face?.browAngle ?? 8), 0, 0]);
+    // sprite-scale eyes: a solid dark oval reads as the 1x2 px eye of the 2D sheets
+    if (!STYLE.toon) mesh(sphere(1.25 * hs, 10, 8), whiteMat, J.head, [8.2 * hs, 11.4 * hs, z * 3.4 * hs], [0.6, 0.8, 1.1]);
+    mesh(sphere(STYLE.toon ? 1.2 * hs : 0.8 * hs, 8, 6), eyeMat, J.head, [8.6 * hs, 11.2 * hs, z * 3.3 * hs], STYLE.toon ? [0.6, 1.25, 0.85] : [1, 1, 1]);
+    mesh(rbox(1.2 * hs, STYLE.toon ? 1.6 * hs : 1.0 * hs, 3.8 * hs, 0.4 * hs), browMat, J.head, [8.6 * hs, 13.6 * hs, z * 3.5 * hs], [1, 1, 1], [z * D(spec.face?.browAngle ?? 8), 0, 0]);
   }
   // mouth
   mesh(rbox(0.8 * hs, 0.7 * hs, 3.4 * hs, 0.3 * hs), mat('#6a2a24', 'skin'), J.head, [9.4 * hs, 4.9 * hs, 0]);
@@ -216,7 +235,7 @@ function dress(spec, J, k, b, L) {
     const gm = mat(f.glassesColor ?? '#0e0e10', 'leather', { rough: 0.3, metal: 0.4 });
     for (const z of [-1, 1]) {
       if (f.shades) mesh(rbox(1.0 * hs, 2.6 * hs, 4.0 * hs, 0.8 * hs), mat(f.shades, 'leather', { rough: 0.1, metal: 0.6 }), J.head, [9.4 * hs, 11.4 * hs, z * 3.4 * hs]);
-      else mesh(new THREE.TorusGeometry(2.1 * hs, 0.35 * hs, 6, 16), gm, J.head, [9.6 * hs, 11.4 * hs, z * 3.4 * hs], [1, 0.85, 1], [0, Math.PI / 2, 0]);
+      else mesh(new THREE.TorusGeometry(2.1 * hs, STYLE.toon ? 0.62 * hs : 0.35 * hs, 6, 16), gm, J.head, [9.6 * hs, 11.4 * hs, z * 3.4 * hs], [1, 0.85, 1], [0, Math.PI / 2, 0]);
     }
     mesh(rbox(0.5 * hs, 0.5 * hs, 2.2 * hs, 0.2 * hs), gm, J.head, [9.8 * hs, 11.8 * hs, 0]);
     for (const z of [-1, 1]) mesh(rbox(9 * hs, 0.5 * hs, 0.5 * hs, 0.2 * hs), gm, J.head, [5 * hs, 12 * hs, z * 6.4 * hs]);
@@ -240,8 +259,8 @@ function dress(spec, J, k, b, L) {
     if (sleeve === 'long' && top.cuff !== false) mesh(taper(ar * 0.92, ar * 0.92, 3.5 * k, { capTop: false, capBot: false }), trimMat, J[s + 'El'], [0, -20 * k, 0]);
     // fist
     const handMat = spec.gloves ? mat(spec.gloves, 'leather') : skin;
-    mesh(rbox(10.6 * k * b.arm, 9.6 * k, 8.8 * k * b.arm, 3 * k), handMat, J[s + 'Hand'], [0.6 * k, -4.2 * k, 0]);
-    mesh(rbox(3.4 * k, 5 * k, 3.4 * k, 1.4 * k), handMat, J[s + 'Hand'], [4.4 * k, -2.4 * k, (s === 'r' ? -1 : 1) * 2.4 * k], [1, 1, 1], [0, 0, D(-30)]);
+    mesh(rbox(10.6 * k * b.arm, 9.6 * k, 8.8 * k * b.arm, 3 * k), handMat, J[s + 'Hand'], [0.6 * k, -4.6 * k, 0], [1.18, 1.18, 1.18]);
+    mesh(rbox(3.4 * k, 5 * k, 3.4 * k, 1.4 * k), handMat, J[s + 'Hand'], [5 * k, -2.6 * k, (s === 'r' ? -1 : 1) * 2.8 * k], [1.18, 1.18, 1.18], [0, 0, D(-30)]);
   }
 
   // ---------------- legs ----------------
@@ -303,7 +322,7 @@ function hairAndHat(spec, J, hs, k) {
         const len = (h.length ?? 40) * k;
         const hairG = profile([[0.001, 4 * hs], [9 * hs, 2 * hs], [10.5 * hs, -6 * hs], [11 * hs, -len * 0.45], [10 * hs, -len * 0.8], [7 * hs, -len], [0.001, -len - 1]], 18);
         mesh(hairG, hm, J.hair, [0, 0, 0], [0.52, 1, 1.15]);
-        for (const z of [-1, 1]) mesh(taper(3.4 * hs, 2.2 * hs, 22 * hs), hm, J.head, [6.4 * hs, 13 * hs, z * 8.2 * hs], [0.8, 1, 1], [z * D(-6), 0, D(4)]);
+        for (const z of [-1, 1]) mesh(taper(3.4 * hs, 2.2 * hs, 22 * hs), hm, J.head, [2.2 * hs, 13 * hs, z * 9 * hs], [0.75, 1, 0.8], [z * D(-6), 0, D(4)]);
         // fringe
         mesh(sphere(8 * hs, 16, 10, 0, Math.PI * 2, 0, Math.PI * 0.35), hm, J.head, [5.6 * hs, 16.6 * hs, 0], [0.9, 0.7, 1.0], [0, 0, D(-38)]);
       } else if (h.type === 'ponytail') {

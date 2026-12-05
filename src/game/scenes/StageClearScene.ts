@@ -23,9 +23,9 @@ export class StageClearScene extends Phaser.Scene {
     const title = this.add.text(W / 2, 70, `FASE ${d.stage.id} CONCLUÍDA!`, { fontFamily: 'Impact, "Arial Black", sans-serif', fontSize: '56px', color: '#ffd84a', stroke: '#140a2a', strokeThickness: 10 }).setOrigin(0.5).setScale(0.5);
     this.tweens.add({ targets: title, scale: 1, duration: 500, ease: 'Back.Out' });
     this.add.text(W / 2, 116, d.stage.name, { fontFamily: '"Arial Black", Impact, sans-serif', fontSize: '18px', color: '#2ee6ff' }).setOrigin(0.5);
-    const hero = this.add.sprite(W / 2 - 260, 440, d.run.hero, `${d.run.hero}/idle/0`).setScale(1.05); hero.play(`${d.run.hero}-victory`);
+    const hero = this.add.sprite(W / 2 - 260, 440, d.run.hero, `${d.run.hero}/idle/0`).setScale(1.3); hero.play(`${d.run.hero}-victory`);
     const other = d.run.hero === 'bruno' ? 'miyuki' : 'bruno';
-    this.add.sprite(W / 2 + 260, 440, other, `${other}/idle/0`).setScale(0.95).setFlipX(true).play(`${other}-idle`);
+    this.add.sprite(W / 2 + 260, 440, other, `${other}/idle/0`).setScale(1.2).setFlipX(true).play(`${other}-idle`);
 
     const secs = Math.floor(d.time / 1000);
     const timeBonus = Math.max(0, 240 - secs) * 10;

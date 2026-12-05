@@ -70,18 +70,20 @@ tests/e2e/                          Playwright: gameplay (22 testes) e vídeos d
 
 ## Pipeline de arte
 
-**Personagens e objetos 3D pré-renderizados (2.5D).** Desde a v0.3 os 13 lutadores (Bruno, Miyuki, 6 inimigos e 5 chefes) e 35 objetos de rua são modelados proceduralmente em three.js e renderizados como sprites, no estilo dos clássicos pré-renderizados: iluminação com luz principal, contraluz azul/rosa e sombras próprias, supersampling 2× e contorno fino para ler bem sobre os cenários pintados. Os figurinos de Bruno e Miyuki seguem as folhas aprovadas em `art/reference/`.
+**Personagens e objetos: 3D com reskin pixel art 16-bit.** Os 13 lutadores (Bruno, Miyuki, 6 inimigos e 5 chefes) e 35 objetos de rua são modelados proceduralmente em three.js (animação fluida) e, desde a v0.4, renderizados com a "pele" das folhas 2D originais de `art/reference/`: material cel-shading com 3 faixas de luz, luz principal quente e ambiente roxo (sombras mudam de matiz em vez de ficarem cinza), cabeça e mãos maiores, olhos de 1×2 px. `tools/pixelart.py` reduz cada quadro (renderizado em 4×) para 1 pixel de arte = 1 pixel de jogo, com alfa duro, paleta única de 44 cores por personagem (sem dither), linhas internas onde uma forma passa na frente de outra (passe de profundidade) e contorno escuro de 1 px tingido pela cor vizinha. Chefes grandes são renderizados maiores (`px` em `chars.js`) para continuar 1:1; no jogo essas texturas usam filtro "nearest".
+
+**Cenários 16-bit.** `python3 tools/pixelize_stages.py` lê as pinturas em alta definição guardadas em `art/stages_hd/<tema>/` e grava as camadas do jogo em `public/assets/stages/`: paleta limitada por camada (neon e janelas acesas pesam mais), dither ordenado 4×4 só nos degradês, linhas escuras nas bordas fortes e gradação de cor para o tom dos sprites. Nunca lê a própria saída, então pode ser rodado de novo à vontade.
 
 ```bash
 node tools/baker/bake.mjs                 # renderiza todos os personagens (Chromium headless + three.js) → art/work/baked/
 node tools/baker/bake.mjs bruno --only=kick,jab   # só alguns clipes de um personagem
-python3 tools/pack_baked.py               # reduz, contorna, recorta e empacota → public/assets/{characters,enemies}/
+python3 tools/pack_baked.py               # pixel art (paleta, linhas, contorno), recorta e empacota → public/assets/{characters,enemies}/
 node tools/baker/bake.mjs props && python3 tools/pack_props.py   # objetos de rua → public/assets/props/
 ```
 
 `tools/baker/rig.js` monta o esqueleto e as roupas, `anims.js` tem as poses (29 clipes, ~129 quadros por personagem: andar, correr, jab, direto, pesado, chute, rasteira, golpe com arma, arremesso, agarrão, joelhada, dano alto/baixo, queda, levantar, vitória…), `chars.js` define cada lutador e `props.js` os objetos. O pivô de cada quadro fica nos pés.
 
-**Cenário 2.5D em tempo real** (`src/game/world/Atmosphere.ts`): reflexo molhado das fachadas no chão, sombreamento de profundidade da rua, neblina no horizonte, chuva em duas camadas de profundidade, silhuetas desfocadas em primeiro plano com parallax mais rápido que a rua, poças de luz dos postes e letreiros, e a luz colorida do ponto mais próximo aplicada aos lutadores (cópia aditiva do sprite). Lutadores mais perto da câmera são desenhados um pouco maiores.
+**Cenário 2.5D em tempo real** (`src/game/world/Atmosphere.ts`): reflexo molhado das fachadas no chão, sombreamento de profundidade da rua, neblina no horizonte, chuva em duas camadas de profundidade, silhuetas nítidas em pixel art no primeiro plano com parallax mais rápido que a rua, poças de luz dos postes e letreiros, e a luz colorida do ponto mais próximo aplicada aos lutadores (cópia aditiva do sprite). Lutadores mais perto da câmera são desenhados um pouco maiores.
 
 ### Pipeline anterior (cenários pintados e referências)
 

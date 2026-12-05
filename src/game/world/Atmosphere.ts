@@ -95,7 +95,7 @@ export class Atmosphere {
     const w = src.width, h = 150;
     const { t, g } = this.canvas(key, w, h);
     g.save();
-    g.filter = 'blur(2.5px)';
+    g.filter = 'blur(1px)';           // 16-bit look: mostly crisp, banded ripples
     g.translate(0, h); g.scale(1, -1);
     // the bottom of the facades, flipped, stretched slightly (rippled water)
     g.drawImage(src, 0, Math.max(0, midH - h * 0.8), w, Math.min(midH, h * 0.8), 0, -6, w, h * 1.05);
@@ -135,14 +135,14 @@ export class Atmosphere {
     t.refresh();
   }
 
-  /** Dark, softly blurred props very close to the camera. */
+  /** Dark, crisp pixel-art silhouettes very close to the camera (16-bit foreground layer). */
   private bakeForeground(key: string, theme: Theme) {
     const W = 1800, H = 230;
     const { t, g } = this.canvas(key, W, H);
-    g.filter = 'blur(3px)';
+    g.imageSmoothingEnabled = false;
     const dark = '#07050c', mid = '#120e1a';
     const rect = (x: number, y: number, w: number, h: number, c = dark) => { g.fillStyle = c; g.fillRect(x, y, w, h); };
-    const rim = (x: number, y: number, h: number, col: string) => { g.fillStyle = col; g.globalAlpha = 0.35; g.fillRect(x, y, 3, h); g.globalAlpha = 1; };
+    const rim = (x: number, y: number, h: number, col: string) => { g.fillStyle = col; g.globalAlpha = 0.7; g.fillRect(x, y, 2, h); g.globalAlpha = 1; };
     if (theme === 'centro') {
       // lamp pole, parking meter, low railing
       rect(240, 0, 26, H); rim(262, 0, H, '#ff6ad0'); rect(226, 196, 54, 34);
@@ -171,7 +171,7 @@ export class Atmosphere {
       for (let i = 0; i < 6; i++) { g.beginPath(); g.arc(1310, 40 + i * 12, 30, 0, Math.PI * 2); g.stroke(); }
       rim(1316, 0, H, '#ff4a40');
     }
-    g.filter = 'none';
+    t.setFilter(Phaser.Textures.FilterMode.NEAREST);
     t.refresh();
   }
 }

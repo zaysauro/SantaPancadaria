@@ -100,7 +100,7 @@ export class MenuScene extends Phaser.Scene {
       (c.list[0] as Phaser.GameObjects.Rectangle).setStrokeStyle(k === h ? 4 : 2, HEROES[k].color, k === h ? 1 : 0.5);
     }
     this.preview?.destroy();
-    this.preview = this.add.sprite(this.scale.width / 2, 336, h, `${h}/idle/0`).setScale(0.86).play(`${h}-idle`);
+    this.preview = this.add.sprite(this.scale.width / 2, 336, h, `${h}/idle/0`).setScale(1.06).play(`${h}-idle`);
   }
 
   private start() {

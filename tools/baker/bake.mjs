@@ -20,6 +20,7 @@ const browser = await chromium.launch({ executablePath: process.env.PW_CHROMIUM 
 const page = await browser.newPage();
 page.on('pageerror', e => console.error('PAGEERROR', e.message));
 page.on('console', m => { if (m.type() === 'error') console.error('CONSOLE', m.text()); });
+if (process.env.NOSHADOW) await page.addInitScript(() => { window.NOSHADOW = true; });
 await page.goto('http://127.0.0.1:5199/index.html');
 await page.waitForFunction(() => window.bakerReady === true, null, { timeout: 60000 });
 if (ids[0] === 'props') {
@@ -27,7 +28,7 @@ if (ids[0] === 'props') {
   const dir = resolve(ROOT, 'art/work/baked_props');
   mkdirSync(dir, { recursive: true });
   const meta = {};
-  for (const [name, r] of Object.entries(res)) { writeFileSync(resolve(dir, `${name}.png`), Buffer.from(r.url.split(',')[1], 'base64')); meta[name] = r.pivot; }
+  for (const [name, r] of Object.entries(res)) { writeFileSync(resolve(dir, `${name}.png`), Buffer.from(r.url.split(',')[1], 'base64')); writeFileSync(resolve(dir, `${name}_d.png`), Buffer.from(r.durl.split(',')[1], 'base64')); meta[name] = { pivot: r.pivot, drange: r.drange }; }
   let old = {}; try { old = JSON.parse((await import('node:fs')).readFileSync(resolve(dir, 'meta.json'), 'utf8')); } catch { /* first */ }
   writeFileSync(resolve(dir, 'meta.json'), JSON.stringify({ ...old, ...meta }, null, 1));
   console.log(`props: ${Object.keys(res).length}`);
@@ -44,8 +45,9 @@ for (const id of ids) {
   let n = 0;
   for (const [anim, frames] of Object.entries(res.frames)) {
     frames.forEach((url, i) => { writeFileSync(resolve(dir, `${anim}_${i}.png`), Buffer.from(url.split(',')[1], 'base64')); n++; });
+    res.depth[anim].forEach((url, i) => writeFileSync(resolve(dir, `${anim}_${i}_d.png`), Buffer.from(url.split(',')[1], 'base64')));
   }
-  const meta = { size: res.size, pivot: res.pivot, ss: res.ss, height: res.height, anims: Object.fromEntries(Object.entries(res.frames).map(([k, v]) => [k, v.length])) };
+  const meta = { size: res.size, pivot: res.pivot, ss: res.ss, height: res.height, depthRange: res.depthRange, anims: Object.fromEntries(Object.entries(res.frames).map(([k, v]) => [k, v.length])) };
   if (only) {
     try { const old = JSON.parse((await import('node:fs')).readFileSync(resolve(dir, 'meta.json'), 'utf8')); meta.anims = { ...old.anims, ...meta.anims }; } catch { /* first bake */ }
   }

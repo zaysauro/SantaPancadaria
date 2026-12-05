@@ -41,7 +41,7 @@ export const CHARS = {
     style: { special: 'spin' },
   },
   brutamontes: {
-    height: 192, skin: '#a8714f', build: { shoulder: 1.32, chest: 1.36, belly: 0.7, arm: 1.4, leg: 1.25, neck: 1.35, head: 1.06, hips: 1.25 },
+    height: 192, px: 1.18, skin: '#a8714f', build: { shoulder: 1.32, chest: 1.36, belly: 0.7, arm: 1.4, leg: 1.25, neck: 1.35, head: 1.06, hips: 1.25 },
     hair: { type: 'bald' },
     face: { beard: 'full', beardColor: '#2a1a10', browAngle: 18 },
     top: { type: 'tank', color: '#d8d4ca' },
@@ -68,7 +68,7 @@ export const CHARS = {
     style: {},
   },
   elite: {
-    height: 186, skin: '#c99272', build: { shoulder: 1.24, chest: 1.22, arm: 1.22, leg: 1.12, neck: 1.2 },
+    height: 186, px: 1.3, skin: '#c99272', build: { shoulder: 1.24, chest: 1.22, arm: 1.22, leg: 1.12, neck: 1.2 },
     hair: { type: 'mohawk', color: '#1a1a1a', crest: '#b44cff' },
     face: { beard: 'stubble', beardColor: '#222', shades: '#3b0f5a', browAngle: 20 },
     top: { type: 'coat', color: '#4a1f6e', trim: '#2f1247', inner: '#111', fabric: 'leather', bulk: 1.1 },
@@ -78,7 +78,7 @@ export const CHARS = {
     style: {},
   },
   domneon: {
-    height: 186, skin: '#c58c66', build: { shoulder: 1.18, chest: 1.16, belly: 0.25, arm: 1.12, neck: 1.1 },
+    height: 186, px: 1.41, skin: '#c58c66', build: { shoulder: 1.18, chest: 1.16, belly: 0.25, arm: 1.12, neck: 1.1 },
     hair: { type: 'slick', color: '#0f0b08' },
     face: { beard: 'goatee', beardColor: '#120c08', shades: '#ff3fa4', browAngle: 18 },
     top: { type: 'suit', color: '#e0258c', trim: '#a7186a', inner: '#101010', fabric: 'leather', chain: '#ffcf4a', bulk: 1.06 },
@@ -87,7 +87,7 @@ export const CHARS = {
     style: { relaxed: false, victory: 'both' },
   },
   ferrugem: {
-    height: 198, skin: '#b07650', build: { shoulder: 1.4, chest: 1.42, belly: 0.9, arm: 1.5, leg: 1.32, neck: 1.45, head: 1.08, hips: 1.32 },
+    height: 198, px: 1.5, skin: '#b07650', build: { shoulder: 1.4, chest: 1.42, belly: 0.9, arm: 1.5, leg: 1.32, neck: 1.45, head: 1.08, hips: 1.32 },
     hair: { type: 'buzz', color: '#3a2a1c', hat: 'hardhat', capColor: '#f0b81a' },
     face: { beard: 'mustache', beardColor: '#5a3418', browAngle: 22 },
     top: { type: 'overalls', color: '#e8e2d4', bib: '#b8521e', sleeves: 'short' },
@@ -97,7 +97,7 @@ export const CHARS = {
     style: {},
   },
   faisca: {
-    height: 172, skin: '#e6b48e', build: { shoulder: 0.92, chest: 0.88, arm: 0.86, leg: 0.96, neck: 0.92 },
+    height: 172, px: 1.4, skin: '#e6b48e', build: { shoulder: 0.92, chest: 0.88, arm: 0.86, leg: 0.96, neck: 0.92 },
     hair: { type: 'spiky', color: '#bfe9ff' },
     face: { shades: '#2ee6ff', brows: '#7ab8d8', browAngle: 16 },
     top: { type: 'jacket', color: '#1f6fe0', trim: '#1450a8', inner: '#101418', fabric: 'leather', bulk: 1.04 },
@@ -107,7 +107,7 @@ export const CHARS = {
     style: { special: 'spin' },
   },
   mcblitz: {
-    height: 182, skin: '#6e4530', build: { shoulder: 1.1, chest: 1.08, arm: 1.06 },
+    height: 182, px: 1.41, skin: '#6e4530', build: { shoulder: 1.1, chest: 1.08, arm: 1.06 },
     hair: { type: 'short', color: '#0b0806', hat: 'capBack', capColor: '#c3262c', logo: '#ffd84a' },
     face: { shades: '#ffd84a', beard: 'goatee', beardColor: '#0b0806' },
     top: { type: 'jacket', color: '#f0b91c', trim: '#c8920c', inner: '#f4f4f4', fabric: 'knit', chain: '#ffe27a', bulk: 1.18 },
@@ -116,7 +116,7 @@ export const CHARS = {
     style: { relaxed: false, victory: 'both' },
   },
   comandante: {
-    height: 190, skin: '#c08a68', build: { shoulder: 1.26, chest: 1.26, belly: 0.2, arm: 1.24, leg: 1.16, neck: 1.25, head: 1.04 },
+    height: 190, px: 1.49, skin: '#c08a68', build: { shoulder: 1.26, chest: 1.26, belly: 0.2, arm: 1.24, leg: 1.16, neck: 1.25, head: 1.04 },
     hair: { type: 'buzz', color: '#3a3a3a', hat: 'beret', capColor: '#a01c22' },
     face: { beard: 'mustache', beardColor: '#3a3a3a', browAngle: 22 },
     top: { type: 'jacket', color: '#4a5232', trim: '#363c24', inner: '#2c3020', fabric: 'canvas', bulk: 1.08 },
