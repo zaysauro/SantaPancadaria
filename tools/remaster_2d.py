@@ -371,6 +371,91 @@ def outline(a):
     return res
 
 
+# ---------------------------------------------------------------- 16-bit finish
+# Pixel-art conventions applied after resampling (see the v0.8 notes in the README):
+#  * edge-preserving smoothing: removes the JPEG mush of the source sheets, keeps edges;
+#  * hue-shifted shading: shadows lean to cool violet, highlights to warm cream,
+#    instead of only getting darker/lighter;
+#  * one palette per fighter (no dithering): every frame shares the same colours;
+#  * rim light: a cool edge light on the top/back edges facing the street neon;
+#  * selective outline: the outline is a dark shade of the colour it wraps.
+SHADOW_TINT = np.array([46, 30, 92], np.float32)
+LIGHT_TINT = np.array([255, 238, 205], np.float32)
+RIM = np.array([168, 226, 255], np.float32)
+
+
+def denoise(a):
+    """3x3 bilateral filter on the opaque pixels."""
+    rgb = a[..., :3]; m = a[..., 3] > 0
+    acc = np.zeros_like(rgb); wsum = np.zeros(rgb.shape[:2], np.float32)
+    for dy in (-1, 0, 1):
+        for dx in (-1, 0, 1):
+            n = _shift(rgb, dy, dx); nm = _shift(m, dy, dx)
+            d2 = ((n - rgb) ** 2).sum(-1)
+            w = np.exp(-d2 / (2 * 22.0 ** 2)) * nm * (1.0 if dy == dx == 0 else 0.7)
+            acc += n * w[..., None]; wsum += w
+    out = a.copy()
+    out[..., :3] = np.where(m[..., None], acc / np.maximum(wsum, 1e-6)[..., None], rgb)
+    return out
+
+
+def hue_shift(a):
+    rgb = a[..., :3]
+    L = (rgb @ np.array([0.3, 0.55, 0.15], np.float32)) / 255.0
+    sh = np.clip((0.42 - L) / 0.42, 0, 1)[..., None] * 0.22        # deep shadows take up to 22% violet
+    hi = np.clip((L - 0.72) / 0.28, 0, 1)[..., None] * 0.18        # highlights warm up
+    mx, mn = rgb.max(-1), rgb.min(-1)
+    fx = ((mx - mn) > 90) & (rgb[..., 2] > rgb[..., 1] + 40)        # magenta/cyan effects keep their colour
+    sh[fx] = 0; hi = np.where(fx[..., None], 0, hi)
+    dark = rgb * (1 - sh) + SHADOW_TINT * (rgb.mean(-1, keepdims=True) / 128.0) * sh
+    a[..., :3] = np.clip(dark * (1 - hi) + LIGHT_TINT * hi, 0, 255)
+    return a
+
+
+def rim_light(a):
+    """Cool light on silhouette pixels whose top or back (left: fighters face right) is open."""
+    m = a[..., 3] > 128
+    open_up = m & ~_shift(m, 1, 0)
+    open_back = m & ~_shift(m, 0, 1)
+    open_up2 = m & ~_shift(m, 2, 0) & ~open_up
+    k = open_up * 0.42 + open_back * 0.32 + open_up2 * 0.16
+    k = np.clip(k, 0, 0.5)[..., None]
+    rgb = a[..., :3]
+    lum = rgb.mean(-1, keepdims=True) / 255.0
+    a[..., :3] = np.clip(rgb * (1 - k) + RIM * (0.55 + lum * 0.45) * k, 0, 255)
+    return a
+
+
+def palette_for(images, colors=96):
+    px = np.concatenate([im[im[..., 3] > 128][:, :3] for im in images]).astype(np.uint8)
+    if len(px) > 300000: px = px[np.random.default_rng(3).choice(len(px), 300000, replace=False)]
+    side = int(np.ceil(np.sqrt(len(px))))
+    buf = np.zeros((side * side, 3), np.uint8); buf[:len(px)] = px; buf[len(px):] = px[0]
+    return Image.fromarray(buf.reshape(side, side, 3), 'RGB').quantize(colors=colors, method=Image.Quantize.MEDIANCUT, dither=Image.Dither.NONE)
+
+
+def quantize(a, pal):
+    q = Image.fromarray(np.clip(a[..., :3], 0, 255).astype(np.uint8), 'RGB').quantize(palette=pal, dither=Image.Dither.NONE).convert('RGB')
+    out = a.copy(); out[..., :3] = np.asarray(q).astype(np.float32)
+    out[..., 3] = np.where(a[..., 3] > 128, 255, 0)
+    return out
+
+
+def selout(a):
+    """1px outline, coloured as a dark shade of the neighbouring sprite colour."""
+    h, w = a.shape[:2]
+    out = np.zeros((h + 2, w + 2, 4), np.float32); out[1:-1, 1:-1] = a
+    m = out[..., 3] > 128
+    acc = np.zeros(out.shape[:2] + (3,), np.float32); n = np.zeros(out.shape[:2], np.float32)
+    for dy, dx in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+        nm = _shift(m, dy, dx); acc += _shift(out[..., :3], dy, dx) * nm[..., None]; n += nm
+    ring = ~m & (n > 0)
+    tint = acc / np.maximum(n, 1)[..., None]
+    out[ring, :3] = tint[ring] * 0.28 + OUTLINE * 0.75
+    out[ring, 3] = 255
+    return out
+
+
 # ---------------------------------------------------------------- palette swaps
 # Enemies are palette swaps of the heroes, as in the original game. Regions are
 # found on the clean hero frame, smoothed (no speckles), then repainted with a
@@ -535,12 +620,15 @@ def clean_hero(base, geo):
 def remaster(cid, geo):
     base = BASE[cid]
     frames = clean_hero(base, geo)
-    done = {}
+    done = {}; work = {}
     for key, (a, px) in frames.items():
         s = SCALE[cid] * DRAW_SCALE[base].get(key, DRAW_SCALE[base].get(key.split('/')[0], 1))
         if cid != base: a = swap(a, regions(a, base), cid)
-        a = outline(resample(enhance(a.copy()), s))
-        done[key] = (Image.fromarray(a.astype(np.uint8), 'RGBA'), px * s + 1)
+        work[key] = (hue_shift(denoise(resample(enhance(a.copy()), s))), px * s + 1)
+    pal = palette_for([w for w, _ in work.values()])
+    for key, (a, px) in work.items():
+        a = selout(rim_light(quantize(a, pal)))
+        done[key] = (Image.fromarray(a.astype(np.uint8), 'RGBA'), px)
     # pack unique source frames
     used = sorted({f'{an}/{i}' for lst in MAP[base].values() for an, i in lst if f'{an}/{i}' in done},
                   key=lambda k: -done[k][0].height)

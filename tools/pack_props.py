@@ -38,6 +38,8 @@ def main():
         pal = pixelart.palette_from([rgb[mask]], 40)
         im = pixelart.finish(rgb, mask, d, pal)
         frames[name] = im.crop(im.getbbox())
+    for f in sorted((ROOT / 'art' / 'work' / 'neon').glob('*.png')):   # tools/neon_signs.py
+        frames[f.stem] = Image.open(f).convert('RGBA')
     names = sorted(frames, key=lambda n: -frames[n].height)
     x = y = shelf = 0; pos = {}
     for n in names:

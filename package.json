@@ -1,6 +1,6 @@
 {
   "name": "santa-pancadaria",
-  "version": "0.7.2",
+  "version": "0.8.0",
   "private": true,
   "type": "module",
   "scripts": {
@@ -9,7 +9,7 @@
     "preview": "vite preview --host 0.0.0.0",
     "test:e2e": "playwright test",
     "sprites": "python3 tools/remaster_2d.py",
-    "bake": "node tools/baker/bake.mjs props && python3 tools/pack_props.py",
+    "bake": "node tools/baker/bake.mjs props && python3 tools/neon_signs.py && python3 tools/pack_props.py",
     "bake:3d-fighters": "node tools/baker/bake.mjs && python3 tools/pack_baked.py",
     "stages": "python3 tools/pixelize_stages.py"
   },

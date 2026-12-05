@@ -46,6 +46,7 @@ export const STAGES: StageDef[] = [
       w(3900, [{ kind: 'ligeira', side: 'left' }, { kind: 'ligeira', side: 'right' }, { kind: 'armado', side: 'right', delay: 1400 }, { kind: 'atirador', side: 'left', delay: 2000 }, { kind: 'capanga', side: 'right', delay: 3000 }], 4),
     ],
     props: [
+      wall(700, 330, 'neon_arrow'), wall(1720, 300, 'neon_cocktail'), wall(2620, 318, 'neon_star'), wall(3560, 300, 'neon_bolt'), wall(4420, 330, 'neon_arrow'), wall(5100, 306, 'neon_heart'),
       p(140, Z.back, 'lamp_post'), p(420, Z.back, 'car_a'), d(560, Z.mid, 'trash_can'), p(860, Z.back, 'bus_stop'), d(1000, Z.front, 'cone'), d(1040, Z.front, 'cone'),
       p(1240, Z.back, 'lamp_post'), p(1500, Z.back, 'dumpster'), d(1600, Z.mid, 'crate'), d(1650, Z.front, 'crate_big'), p(1800, Z.back, 'car_b'),
       p(2000, Z.back, 'lamp_post'), p(2260, Z.back, 'phone_booth'), d(2500, Z.mid, 'barrel'), d(2560, Z.front, 'barrel'), d(2700, Z.back, 'newsbox'), p(2900, Z.back, 'car_c'),
@@ -104,6 +105,7 @@ export const STAGES: StageDef[] = [
       w(4000, [{ kind: 'atirador', side: 'left' }, { kind: 'atirador', side: 'right' }, { kind: 'brutamontes', side: 'right', delay: 1200 }, { kind: 'ligeira', side: 'left', delay: 2200 }, { kind: 'capanga', side: 'right', delay: 3200 }], 4),
     ],
     props: [
+      ...['neon_cocktail', 'neon_note', 'neon_star', 'neon_lips', 'neon_heart', 'neon_crown', 'neon_arrow', 'neon_bolt'].flatMap((f, i) => [wall(260 + i * 700, 232 - (i % 3) * 14, f), wall(610 + i * 700, 250 - (i % 2) * 18, ['neon_heart', 'neon_star', 'neon_note', 'neon_cocktail'][i % 4])]),
       p(150, Z.back, 'lamp_round'), d(380, Z.mid, 'table'), d(440, Z.front, 'chair'), d(330, Z.front, 'chair'), p(700, Z.back, 'moto'), d(950, Z.mid, 'speaker'), p(1150, Z.back, 'lamp_round'),
       d(1400, Z.front, 'planter'), d(1600, Z.mid, 'table'), d(1660, Z.front, 'chair'), p(1900, Z.back, 'moto', { flip: true }), d(2150, Z.front, 'speaker'), p(2350, Z.back, 'lamp_round'), d(2600, Z.mid, 'vending'),
       d(2850, Z.mid, 'table'), d(2900, Z.front, 'chair'), d(2800, Z.front, 'chair'), p(3100, Z.back, 'phone_booth'), d(3350, Z.front, 'planter'), p(3600, Z.back, 'moto'), d(3850, Z.mid, 'speaker'), p(4050, Z.back, 'lamp_round'),

@@ -174,3 +174,10 @@ Pedido: tirar as logos genéricas com texto nas placas, trocar os carros por mod
 - **Metrô:** via em primeiro plano repintada (`tools/paint_metro_front.py`) e pilastras do primeiro plano com azulejos.
 - **Desempenho:** objetos, reflexos, sombras, poças e decoração de parede fora da câmera ficam invisíveis (o Phaser desenha imagens fora da tela); com os reflexos o jogo mantém o mesmo FPS de antes (~54 no Chromium com renderização por software dos testes).
 
+## 15. v0.8 — acabamento visual com referências (05/12/2026)
+
+- **Pesquisa:** sombreamento com mudança de matiz (sombras frias/violeta, luzes quentes), contorno seletivo colorido, luz de recorte nas bordas voltadas para a fonte de luz, e brilho de neon em camada pré-calculada em vez de bloom (o `BloomFX` do Phaser é só WebGL e custa um desfoque de tela inteira por quadro).
+- **Personagens (`tools/remaster_2d.py`):** `denoise` (bilateral 3×3), `hue_shift`, paleta única de 96 cores por personagem (corte mediano sobre todos os quadros), `quantize`, `rim_light` e `selout`. Os 13 personagens foram regenerados.
+- **Cenários:** `tools/bake_glow.py` embute o halo do neon e das janelas acesas nas camadas `sky` e `mid` (intensidade por fase; o metrô, iluminado por fluorescentes, recebe menos). Testado como camada aditiva em tempo real: custava ~25% do FPS, por isso foi para o pipeline.
+- **Letreiros de neon:** `tools/neon_signs.py` gera 8 letreiros sem texto, empacotados no atlas de objetos (56 quadros); no jogo cada um tem uma cópia aditiva que respira, falhas aleatórias e uma luz na parede. Estão nas fases centro e entretenimento.
+- **Desempenho:** FPS igual ao da v0.7.2 (fase 1 ≈ 52–53, fase 4 ≈ 55–57 no Chromium com renderização por software).

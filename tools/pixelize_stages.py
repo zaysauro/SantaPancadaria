@@ -97,12 +97,16 @@ def pixelize(path: Path, layer: str) -> Image.Image:
     return Image.fromarray(out, 'RGBA')
 
 
+from bake_glow import light  # noqa: E402
+
+
 def main(themes: list[str]):
     for tdir in sorted(SRC.iterdir()):
         if themes and tdir.name not in themes:
             continue
         for p in sorted(q for q in tdir.glob('*.png') if not q.stem.endswith('_base')):
             out = pixelize(p, p.stem)
+            if p.stem in ('sky', 'mid'): out = light(out, tdir.name, p.stem)   # baked neon glow
             save_png(out, DST / tdir.name / p.name)
             print(tdir.name, p.name, out.size)
 

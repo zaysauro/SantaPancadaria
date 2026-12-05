@@ -6,6 +6,10 @@ import { Destructible, DESTRUCTIBLES } from '../entities/Destructible';
 import { Atmosphere, type Theme } from './Atmosphere';
 
 /** Static painted backdrop (sky, facades, floor) for menus and result screens. */
+const NEON_COLORS: Record<string, number> = {
+  neon_star: 0xffe14a, neon_heart: 0xff3f8e, neon_cocktail: 0x3ff0ff, neon_note: 0xff4ad8, neon_arrow: 0xffb03a, neon_lips: 0xff2a4a, neon_bolt: 0x7ae8ff, neon_crown: 0xffd23a,
+};
+
 export function addPaintedBackdrop(scene: Phaser.Scene, theme: string, width: number) {
   const midH = (scene.textures.get(`${theme}_mid`).getSourceImage() as HTMLImageElement).height;
   const sky = scene.add.tileSprite(0, 0, width, 540, `${theme}_sky`).setOrigin(0);
@@ -55,7 +59,8 @@ export class StageBuilder {
   }
 
   private onRelayout(w: number) {
-    this.far.setSize(w, 540); this.mid.setSize(w, this.mid.height); this.floor.setSize(w, 220); this.front?.setSize(w, 70);
+    this.far.setSize(w, 540); this.mid.setSize(w, this.mid.height);
+    this.floor.setSize(w, 220); this.front?.setSize(w, 70);
     this.haze?.setSize(w, GAME_HEIGHT);
     this.rain?.updateConfig({ x: { min: -100, max: w + 100 } });
     this.atmos.relayout(w);
@@ -73,6 +78,15 @@ export class StageBuilder {
       if (p.wall) {
         const img = s.add.image(p.x, p.y ?? 300, 'props', p.frame).setDepth(DEPTH.wallDecor).setAlpha(p.alpha ?? 0.95);
         this.decor.push(img);
+        if (p.frame.startsWith('neon_')) {
+          // tube light: an additive copy that breathes and sometimes stutters, and light thrown on the street
+          const col = NEON_COLORS[p.frame] ?? 0xff4ad8;
+          const add = s.add.image(p.x, p.y ?? 300, 'props', p.frame).setDepth(DEPTH.wallDecor + 0.1).setBlendMode(Phaser.BlendModes.ADD).setScale(1.08).setAlpha(0.55);
+          this.decor.push(add);
+          s.tweens.add({ targets: add, alpha: 0.3, duration: 900 + Math.random() * 900, yoyo: true, repeat: -1, ease: 'Sine.InOut' });
+          s.time.addEvent({ delay: 2500 + Math.random() * 3000, loop: true, callback: () => { if (Math.random() < 0.35) s.tweens.add({ targets: [img, add], alpha: 0.15, duration: 50, yoyo: true, repeat: 1 + Math.floor(Math.random() * 3) }); } });
+          this.atmos.addLight(p.x, col, 170, 0.6);
+        }
         if (p.scale) img.setScale(p.scale);
         continue;
       }
