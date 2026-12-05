@@ -3,6 +3,7 @@ import { DEPTH, FLOOR_TOP, GAME_HEIGHT } from '../GameConfig';
 import type { StageDef } from './StageDefs';
 import type { StageScene } from '../scenes/StageScene';
 import { Destructible, DESTRUCTIBLES } from '../entities/Destructible';
+import { Atmosphere, type Theme } from './Atmosphere';
 
 /** Static painted backdrop (sky, facades, floor) for menus and result screens. */
 export function addPaintedBackdrop(scene: Phaser.Scene, theme: string, width: number) {
@@ -29,6 +30,7 @@ export class StageBuilder {
   private steamSpots: number[] = [];
   private train: Phaser.GameObjects.Image | null = null;
   trainActive = false;
+  atmos!: Atmosphere;
 
   constructor(private scene: StageScene, private def: StageDef) {}
 
@@ -42,6 +44,7 @@ export class StageBuilder {
     this.sky = this.far as unknown as Phaser.GameObjects.Image;
     this.mid = s.add.tileSprite(0, FLOOR_TOP + 12 - midH, VW, midH, `${t}_mid`).setOrigin(0).setScrollFactor(0).setDepth(DEPTH.mid);
     this.floor = s.add.tileSprite(0, FLOOR_TOP, VW, 220, `${t}_floor`).setOrigin(0).setScrollFactor(0).setDepth(DEPTH.floor);
+    this.atmos = new Atmosphere(s, t as Theme, midH);
     if (s.textures.exists(`${t}_front`)) this.front = s.add.tileSprite(0, GAME_HEIGHT - 70, VW, 70, `${t}_front`).setOrigin(0).setScrollFactor(0).setDepth(DEPTH.front);
     s.game.events.on('relayout', this.onRelayout, this);
     s.events.once(Phaser.Scenes.Events.SHUTDOWN, () => s.game.events.off('relayout', this.onRelayout, this));
@@ -53,6 +56,7 @@ export class StageBuilder {
     this.far.setSize(w, 540); this.mid.setSize(w, this.mid.height); this.floor.setSize(w, 220); this.front?.setSize(w, 70);
     this.haze?.setSize(w, GAME_HEIGHT);
     this.rain?.updateConfig({ x: { min: -100, max: w + 100 } });
+    this.atmos.relayout(w);
   }
 
   private buildProps() {
@@ -77,14 +81,19 @@ export class StageBuilder {
       s.add.image(p.x, z + 3, 'items', 'shadow').setScale(shadowW, 0.7).setAlpha(0.4).setDepth(z - 0.8);
       if (p.frame === 'lamp_post' || p.frame === 'lamp_round') {
         const col = p.frame === 'lamp_post' ? 0xffe6a0 : 0xff9ad8;
-        const ox = p.frame === 'lamp_post' ? 22 : 0;
-        const light = s.add.image(p.x + ox, z - 190, 'items', 'ring_cyan').setTint(col).setScale(1.3).setAlpha(0.18).setBlendMode(Phaser.BlendModes.ADD).setDepth(z + 0.1);
-        const cone = s.add.triangle(p.x + ox, z - 190, 0, 0, -70, 200, 70, 200, col, 0.07).setOrigin(0, 0).setBlendMode(Phaser.BlendModes.ADD).setDepth(z + 0.1);
+        const ox = p.frame === 'lamp_post' ? 32 : 0;
+        const ly = p.frame === 'lamp_post' ? 236 : 200;
+        this.atmos.addLight(p.x + ox, col, 240, 1.1);
+        const light = s.add.image(p.x + ox, z - ly, 'items', 'ring_cyan').setTint(col).setScale(1.3).setAlpha(0.18).setBlendMode(Phaser.BlendModes.ADD).setDepth(z + 0.1);
+        const cone = s.add.triangle(p.x + ox, z - ly, 0, 0, -80, ly, 80, ly, col, 0.07).setOrigin(0, 0).setBlendMode(Phaser.BlendModes.ADD).setDepth(z + 0.1);
         s.tweens.add({ targets: [light, cone], alpha: { from: 0.05, to: 0.2 }, duration: 1500 + Math.random() * 900, yoyo: true, repeat: -1 });
       }
       if (p.frame === 'machine' || p.frame === 'server') s.tweens.add({ targets: img, alpha: 0.85, duration: 300 + Math.random() * 400, yoyo: true, repeat: -1 });
       if (p.frame === 'pipes') this.steamSpots.push(p.x);
     }
+    // neon spill from the shop signs along the facades
+    const neon = { centro: [0xff3fa4, 0x2ee6ff, 0xffb040], industrial: [0xff8a3c, 0xffd060], metro: [0x7cc4ff, 0xe0f0ff], entretenimento: [0xff3fd0, 0x9a5cff, 0x2ee6ff], complexo: [0xff3030, 0xff8040] }[this.def.theme as Theme];
+    for (let x = 260, i = 0; x < this.def.length; x += 420 + ((i * 137) % 160), i++) this.atmos.addLight(x, neon[i % neon.length], 200, 0.7);
     for (const it of this.def.items) s.pickups.place(it.x, it.z, it.kind);
     for (const wp of this.def.weapons) s.weapons.place(wp.kind, wp.x, wp.z);
     for (let x = 300; x < this.def.length; x += 560) {
@@ -165,5 +174,6 @@ export class StageBuilder {
     this.mid.tilePositionX = cam.scrollX;
     this.floor.tilePositionX = cam.scrollX;
     if (this.front) this.front.tilePositionX = cam.scrollX * 1.15;
+    this.atmos.update(cam.scrollX);
   }
 }

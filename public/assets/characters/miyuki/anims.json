@@ -1,1 +1,1 @@
-{"idle": 4, "walk": 7, "run": 3, "jump_start": 1, "jump": 1, "fall": 1, "punch": 3, "kick": 5, "special": 3, "hit": 3, "knockdown": 2, "lying": 2, "getup": 1, "victory": 2, "fx_dust": 1, "fx_slash": 2}
+{"idle": 8, "walk": 10, "run": 8, "crouch": 3, "jump_start": 2, "jump": 2, "fall": 2, "dash": 2, "victory": 6, "taunt": 4, "jab": 5, "cross": 5, "heavy": 7, "kick": 7, "sweep": 5, "swing": 6, "throw": 6, "special": 8, "charge": 4, "airkick": 2, "airpunch": 2, "grab": 2, "knee": 4, "hit": 3, "hit2": 3, "knockdown": 5, "lying": 1, "getup": 5, "held": 2}

@@ -1,6 +1,7 @@
 import Phaser from 'phaser';
 import { GAME_HEIGHT } from '../GameConfig';
 import { registerAtlasAnimations } from '../animations/AnimationRegistry';
+import { makeFxTextures } from '../fx/FxTextures';
 
 export const ENEMY_ATLASES = ['capanga', 'ligeira', 'brutamontes', 'atirador', 'armado', 'elite', 'domneon', 'ferrugem', 'faisca', 'mcblitz', 'comandante'];
 export const THEMES = ['centro', 'industrial', 'metro', 'entretenimento', 'complexo'];
@@ -33,6 +34,7 @@ export class PreloadScene extends Phaser.Scene {
   }
 
   create() {
+    makeFxTextures(this);
     registerAtlasAnimations(this, 'bruno', 'bruno');
     registerAtlasAnimations(this, 'miyuki', 'miyuki');
     for (const e of ENEMY_ATLASES) registerAtlasAnimations(this, e, e);

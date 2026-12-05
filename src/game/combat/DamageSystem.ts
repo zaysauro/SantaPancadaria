@@ -38,7 +38,7 @@ export class DamageSystem {
       const point = { x: px, y: t.z - (t.h + Math.min(t.bodyH * 0.7, (vol.hLo + vol.hHi) / 2 - t.h)) };
       const info: HitInfo = {
         damage: Math.round(def.damage * dmgMul), knockback: def.knockback, launch: def.launch, heavy: !!def.heavy,
-        dir: attacker.facing, hitstop: def.hitstop ?? 0, source: attacker, sfx: def.sfx, point,
+        dir: attacker.facing, hitstop: def.hitstop ?? (attacker.side === 'player' ? 42 : 55), source: attacker, sfx: def.sfx, point,
       };
       if (!t.takeHit(info)) continue;
       hits++;
@@ -47,6 +47,10 @@ export class DamageSystem {
       this.host.audio.play('hit');
       if (def.heavy) this.host.effects.shake(0.005, 120);
       if (info.hitstop > 0) this.host.effects.hitstop(info.hitstop);
+      // impact read: target jitters through the freeze, attacker gets a tiny recoil squash
+      const tf = t as unknown as { shakeUntil?: number; squash?: number };
+      if (tf.shakeUntil !== undefined) tf.shakeUntil = performance.now() + info.hitstop + 70;
+      attacker.squash = def.heavy ? 0.08 : 0.04;
     }
     return hits;
   }

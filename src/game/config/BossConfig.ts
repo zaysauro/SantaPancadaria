@@ -32,13 +32,13 @@ export interface BossDef {
   music: 'boss';
 }
 
-const punch = (dmg: number, w = 96): AttackDef => ({ id: 'boss_punch', anim: 'punch', duration: 540, activeFrom: 230, activeTo: 370, box: { dx: 34, dy: -130, w, h: 76 }, damage: dmg, knockback: 330, launch: 0, lunge: 120, energyGain: 0, sfx: 'punch' });
+const punch = (dmg: number, w = 96): AttackDef => ({ id: 'boss_punch', anim: 'cross', duration: 540, activeFrom: 230, activeTo: 370, box: { dx: 34, dy: -130, w, h: 76 }, damage: dmg, knockback: 330, launch: 0, lunge: 120, energyGain: 0, sfx: 'punch' });
 const smash = (dmg: number): AttackDef => ({ id: 'boss_smash', anim: 'heavy', duration: 1050, activeFrom: 540, activeTo: 740, box: { dx: 26, dy: -150, w: 140, h: 110 }, damage: dmg, knockback: 520, launch: 380, lunge: 60, energyGain: 0, heavy: true, hitstop: 100, sfx: 'heavy' });
-const dash = (dmg: number, lunge = 600): AttackDef => ({ id: 'boss_dash', anim: 'special', frames: [0, 2], duration: 800, activeFrom: 210, activeTo: 610, box: { dx: 10, dy: -140, w: 110, h: 120 }, damage: dmg, knockback: 480, launch: 300, lunge, energyGain: 0, heavy: true, hitstop: 80, sfx: 'special' });
+const dash = (dmg: number, lunge = 600): AttackDef => ({ id: 'boss_dash', anim: 'charge', duration: 800, activeFrom: 210, activeTo: 610, box: { dx: 10, dy: -140, w: 110, h: 120 }, damage: dmg, knockback: 480, launch: 300, lunge, energyGain: 0, heavy: true, hitstop: 80, sfx: 'special' });
 
 export const BOSSES: Record<string, BossDef> = {
   domneon: {
-    id: 'domneon', name: 'DOM NEON', title: 'O dono do Centro', atlas: 'domneon', scale: 1.02, speed: 110, runSpeed: 260, body: { w: 50, h: 140 }, weight: 2.2, score: 3000,
+    id: 'domneon', name: 'DOM NEON', title: 'O dono do Centro', atlas: 'domneon', scale: 1.13, speed: 110, runSpeed: 260, body: { w: 50, h: 140 }, weight: 2.2, score: 3000,
     punch: punch(12), smash: smash(22), dash: dash(16), projectileFrame: 'ball_magenta', music: 'boss',
     stages: [{ hp: 420, phases: [
       { hpAbove: 0.66, speedMul: 1, cooldown: 800, near: { punch: 6, smash: 3 }, mid: { smash: 4, punch: 2 }, far: { projectile: 5, taunt: 1 } },
@@ -47,7 +47,7 @@ export const BOSSES: Record<string, BossDef> = {
     ] }],
   },
   ferrugem: {
-    id: 'ferrugem', name: 'FERRUGEM', title: 'Capataz do Distrito', atlas: 'ferrugem', scale: 1.18, speed: 90, runSpeed: 230, body: { w: 58, h: 160 }, weight: 3, score: 4000,
+    id: 'ferrugem', name: 'FERRUGEM', title: 'Capataz do Distrito', atlas: 'ferrugem', scale: 1.21, speed: 90, runSpeed: 230, body: { w: 58, h: 160 }, weight: 3, score: 4000,
     punch: punch(14, 110), smash: smash(26), dash: dash(20, 700), projectileFrame: 'drum', music: 'boss',
     stages: [{ hp: 520, phases: [
       { hpAbove: 0.6, speedMul: 1, cooldown: 900, near: { smash: 5, punch: 4 }, mid: { dash: 4, smash: 2 }, far: { projectile: 4, dash: 3 } },
@@ -56,8 +56,8 @@ export const BOSSES: Record<string, BossDef> = {
     ] }],
   },
   faisca: {
-    id: 'faisca', name: 'FAÍSCA', title: 'Rainha dos Túneis', atlas: 'faisca', scale: 0.98, speed: 170, runSpeed: 360, body: { w: 36, h: 120 }, weight: 1, score: 4500,
-    punch: { ...punch(9, 80), anim: 'kick', frames: [2, 4], duration: 420, activeFrom: 160, activeTo: 280 }, smash: { ...smash(16), anim: 'kick', duration: 720, activeFrom: 320, activeTo: 480 }, dash: { ...dash(14, 760), anim: 'kick', frames: [0, 2] },
+    id: 'faisca', name: 'FAÍSCA', title: 'Rainha dos Túneis', atlas: 'faisca', scale: 1.12, speed: 170, runSpeed: 360, body: { w: 36, h: 120 }, weight: 1, score: 4500,
+    punch: { ...punch(9, 80), anim: 'kick', duration: 420, activeFrom: 160, activeTo: 280 }, smash: { ...smash(16), anim: 'special', duration: 720, activeFrom: 320, activeTo: 480 }, dash: { ...dash(14, 760), anim: 'sweep' },
     projectileFrame: 'weapon_placa', music: 'boss',
     stages: [{ hp: 380, phases: [
       { hpAbove: 0.6, speedMul: 1.1, cooldown: 550, near: { punch: 6, smash: 2 }, mid: { dash: 5, sign: 2 }, far: { sign: 5, dash: 3 } },
@@ -66,7 +66,7 @@ export const BOSSES: Record<string, BossDef> = {
     ] }],
   },
   mcblitz: {
-    id: 'mcblitz', name: 'MC BLITZ', title: 'Astro do Distrito', atlas: 'mcblitz', scale: 1.0, speed: 120, runSpeed: 280, body: { w: 48, h: 138 }, weight: 1.8, score: 5000,
+    id: 'mcblitz', name: 'MC BLITZ', title: 'Astro do Distrito', atlas: 'mcblitz', scale: 1.13, speed: 120, runSpeed: 280, body: { w: 48, h: 138 }, weight: 1.8, score: 5000,
     punch: punch(12), smash: smash(20), dash: dash(16), projectileFrame: 'ball_magenta', summonKind: 'capanga', music: 'boss',
     stages: [{ hp: 460, phases: [
       { hpAbove: 0.66, speedMul: 1, cooldown: 700, near: { punch: 6, smash: 2 }, mid: { dash: 3, spread: 3, summon: 2 }, far: { spread: 4, summon: 3, taunt: 1 } },
@@ -75,7 +75,7 @@ export const BOSSES: Record<string, BossDef> = {
     ] }],
   },
   comandante: {
-    id: 'comandante', name: 'COMANDANTE', title: 'Líder do Complexo do Caos', atlas: 'comandante', scale: 1.1, speed: 120, runSpeed: 290, body: { w: 52, h: 150 }, weight: 2.6, score: 10000,
+    id: 'comandante', name: 'COMANDANTE', title: 'Líder do Complexo do Caos', atlas: 'comandante', scale: 1.19, speed: 120, runSpeed: 290, body: { w: 52, h: 150 }, weight: 2.6, score: 10000,
     punch: punch(14, 100), smash: smash(26), dash: dash(20, 720), projectileFrame: 'ball_red', summonKind: 'armado', music: 'boss',
     stages: [
       { hp: 480, name: 'COMANDANTE', phases: [

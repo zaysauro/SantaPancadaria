@@ -18,7 +18,9 @@ Jogar: https://santa-pancadaria.vercel.app
 | Pausa | P / ESC | II |
 | Som liga/desliga | M | ícone no HUD |
 
-Correr e apertar J dá um golpe de investida; J no ar dá um golpe aéreo.
+Correr e apertar J dá um golpe de investida; J no ar dá um golpe aéreo. **Andar contra um capanga** o agarra: J dá joelhadas, o 3º J (ou J segurando para trás) arremessa — o corpo arremessado derruba quem estiver no caminho.
+
+Todas as ações (golpe, especial, pulo, esquiva) ficam num buffer de 170 ms: apertar um pouco antes do fim de um golpe, da aterrissagem ou do levantar já executa a próxima ação. Depois de um golpe que acerta, a recuperação pode ser cancelada em especial, esquiva ou pulo.
 
 ## As fases
 
@@ -38,7 +40,7 @@ npm run dev        # http://localhost:5173  (atalho: ?stage=3&hero=miyuki abre d
 npm run build      # tsc --noEmit + vite build → dist/
 npm run preview    # serve o build em http://localhost:4173
 npm run test:e2e   # Playwright (usa o preview automaticamente); tests/e2e/demo.spec.ts grava vídeos
-npm run art        # regenera sprites, inimigos e cenários (Python 3 + Pillow/numpy/scipy)
+npm run bake       # renderiza e empacota personagens e objetos 3D (three.js + Python 3/Pillow/numpy)
 ```
 
 Para testar uma URL publicada: `BASE_URL=https://santa-pancadaria.vercel.app npm run test:e2e`. Se o Playwright não encontrar o Chromium, aponte `PW_CHROMIUM` para um binário do cache em `~/Library/Caches/ms-playwright/`.
@@ -68,7 +70,22 @@ tests/e2e/                          Playwright: gameplay (22 testes) e vídeos d
 
 ## Pipeline de arte
 
-Os personagens vêm das referências aprovadas em `art/reference/` (fundo xadrez desenhado, sem alpha). `tools/sprite_pipeline.py` + `sprite_export.py` recortam, normalizam a escala e geram atlases com pivô nos pés. Inimigos e chefes são variações de paleta dos heróis (`tools/enemy_recolor.py`).
+**Personagens e objetos 3D pré-renderizados (2.5D).** Desde a v0.3 os 13 lutadores (Bruno, Miyuki, 6 inimigos e 5 chefes) e 35 objetos de rua são modelados proceduralmente em three.js e renderizados como sprites, no estilo dos clássicos pré-renderizados: iluminação com luz principal, contraluz azul/rosa e sombras próprias, supersampling 2× e contorno fino para ler bem sobre os cenários pintados. Os figurinos de Bruno e Miyuki seguem as folhas aprovadas em `art/reference/`.
+
+```bash
+node tools/baker/bake.mjs                 # renderiza todos os personagens (Chromium headless + three.js) → art/work/baked/
+node tools/baker/bake.mjs bruno --only=kick,jab   # só alguns clipes de um personagem
+python3 tools/pack_baked.py               # reduz, contorna, recorta e empacota → public/assets/{characters,enemies}/
+node tools/baker/bake.mjs props && python3 tools/pack_props.py   # objetos de rua → public/assets/props/
+```
+
+`tools/baker/rig.js` monta o esqueleto e as roupas, `anims.js` tem as poses (29 clipes, ~129 quadros por personagem: andar, correr, jab, direto, pesado, chute, rasteira, golpe com arma, arremesso, agarrão, joelhada, dano alto/baixo, queda, levantar, vitória…), `chars.js` define cada lutador e `props.js` os objetos. O pivô de cada quadro fica nos pés.
+
+**Cenário 2.5D em tempo real** (`src/game/world/Atmosphere.ts`): reflexo molhado das fachadas no chão, sombreamento de profundidade da rua, neblina no horizonte, chuva em duas camadas de profundidade, silhuetas desfocadas em primeiro plano com parallax mais rápido que a rua, poças de luz dos postes e letreiros, e a luz colorida do ponto mais próximo aplicada aos lutadores (cópia aditiva do sprite). Lutadores mais perto da câmera são desenhados um pouco maiores.
+
+### Pipeline anterior (cenários pintados e referências)
+
+Até a v0.2 os personagens eram recortados das referências (`tools/sprite_pipeline.py`, `sprite_export.py`) e os inimigos eram trocas de paleta (`tools/enemy_recolor.py`); essas ferramentas continuam no repositório, mas `npm run art` não deve mais ser usado para personagens, pois sobrescreveria os atlases 3D.
 
 **Cenários pintados (IA local).** Os fundos das cinco fases são pintados pelo ComfyUI instalado nesta máquina (checkpoint SDXL RealVisXL), sem serviços externos:
 

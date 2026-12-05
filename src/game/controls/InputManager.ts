@@ -64,6 +64,9 @@ export class InputManager {
     if (t !== undefined && now - t <= ms) { delete this.buffer[a]; return true; }
     return false;
   }
+  /** True if pressed within the last `ms` without consuming it. */
+  peekBuffered(a: Action, now: number, ms = 120) { const t = this.buffer[a]; return t !== undefined && now - t <= ms; }
+  clearBuffer(a: Action) { delete this.buffer[a]; }
   axis() { return (this.cur.right ? 1 : 0) - (this.cur.left ? 1 : 0); }
   /** +1 = towards the camera (down the screen). */
   axisY() { return (this.cur.down ? 1 : 0) - (this.cur.up ? 1 : 0); }

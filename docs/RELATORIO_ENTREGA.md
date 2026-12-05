@@ -86,3 +86,20 @@ O usuário rejeitou as fachadas procedurais ("chapado, parece Flash") e escolheu
 - `StageBuilder`, menu, placar e final passaram a usar `sky` (rolagem 0,25), `mid` (rolagem 1,0, com alpha) e `floor`.
 
 Decisões honestas: o ComfyUI desta máquina é controlado por outro aplicativo que o desliga após 15 min ocioso; o gerador sobe uma instância própria quando a porta está fechada, sem tocar no supervisor nem no token daquele app. As texturas de piso usam prompt fotográfico porque o prompt "pintado" produzia manchas abstratas.
+
+## 8. v0.3 — fluidez, personagens 3D pré-renderizados e cenário 2.5D (05/12/2026)
+
+**Jogabilidade mais fluida**
+- Buffer de 170 ms para golpe, especial, pulo e esquiva: a ação apertada pouco antes do fim de um golpe, da aterrissagem ou do levantar sai no primeiro quadro possível.
+- Cancelamentos após acerto: a recuperação de um golpe que conectou pode virar especial, esquiva ou pulo.
+- Movimento com aceleração independente da taxa de quadros (antes o `Linear` por quadro mudava o comportamento entre 30 e 144 Hz), virada rápida e esquiva com desaceleração suave.
+- Câmera com suavização exponencial por tempo e antecipação na direção do olhar; o herói nunca sai da tela.
+- Impacto: hitstop em todos os golpes (42 ms leve, mais nos pesados), o alvo treme durante o congelamento, squash & stretch no pulo, na aterrissagem, ao receber e ao dar golpes.
+- Agarrão: andar contra um capanga o agarra; J dá joelhadas; o 3º J ou J para trás arremessa, e o corpo arremessado derruba outros inimigos.
+- Animações novas: ~129 quadros por lutador (antes 30 a 40), com clipes próprios de jab, direto, pesado, chute, rasteira, arma, arremesso, dano alto/baixo, queda e levantar; os golpes usam o clipe inteiro ajustado à duração do ataque.
+
+**Personagens** — os 13 lutadores foram remodelados em 3D (three.js, `tools/baker/`) e renderizados como sprites com luz principal, contraluz, sombras próprias e contorno fino. Bruno e Miyuki mantêm os figurinos das folhas aprovadas (boné, moletom vinho, bolsa transversal, jeans e tênis brancos; camiseta branca, short jeans, óculos e cabelo longo). Os inimigos deixaram de ser trocas de paleta: cada um tem silhueta, roupa e proporções próprias (Brutamontes careca e barrigudo, Ligeira de rabo de cavalo, Atirador de capuz e óculos escuros, Capitão Roxo de moicano e sobretudo, Ferrugem de capacete e macacão, Comandante de boina e colete…).
+
+**Cenários** — 35 objetos de rua remodelados em 3D com a mesma luz dos personagens; camada `Atmosphere` com reflexo molhado, sombreamento de profundidade, neblina, chuva em duas profundidades, primeiro plano em parallax, poças de luz e luz colorida sobre os lutadores; escala por profundidade (quem está mais perto da câmera aparece maior).
+
+**Limites honestos** — os modelos são procedurais (formas primitivas), não esculpidos: de perto têm aparência de bonecos articulados, e os rostos são simples (a ~130 px de altura isso pouco aparece). O bpy/Blender não pôde ser instalado nesta sessão, por isso o baker usa three.js no Chromium headless. Os cenários pintados de fundo foram mantidos; a camada 2.5D é aplicada em tempo real sobre eles.

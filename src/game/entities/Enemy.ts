@@ -7,7 +7,7 @@ import type { StageScene } from '../scenes/StageScene';
 import { DEPTH_SPEED_RATIO } from '../GameConfig';
 import { WEAPONS } from '../config/Weapons';
 
-type EState = 'approach' | 'circle' | 'retreat' | 'attack' | 'throw' | 'hurt' | 'knockdown' | 'lying' | 'getup' | 'dead' | 'wait';
+type EState = 'approach' | 'circle' | 'retreat' | 'attack' | 'throw' | 'hurt' | 'knockdown' | 'lying' | 'getup' | 'dead' | 'wait' | 'held';
 
 /**
  * Street enemies. Depth-aware AI: align with the player's lane, close in,
@@ -55,12 +55,45 @@ export class Enemy extends Fighter {
 
   get target() { return this.scene.player; }
 
+  /** Thugs can be grabbed when idle-ish or staggered; armoured and mini-bosses cannot. */
+  get grabbable() {
+    return this.alive && this.grounded && !this.stats.armor && !this.stats.miniBoss && ['approach', 'circle', 'wait', 'hurt', 'retreat'].includes(this.state);
+  }
+  private holder: Fighter | null = null;
+  private thrower: Fighter | null = null;
+  private tossHits = new Set<Enemy>();
+
+  setHeld(by: Fighter) {
+    this.attackDef = null; this.releaseSlot();
+    this.holder = by; this.setState('held'); this.vx = 0; this.vz = 0;
+    this.face(-by.facing);
+    this.play('held', false, 'hit', 'idle');
+  }
+  releaseHeld(pushDir: number) {
+    if (this.state !== 'held') return;
+    this.holder = null;
+    this.setState('wait'); this.waitUntil = this.now + 300;
+    if (pushDir) this.vx = pushDir * 220;
+  }
+  /** Thrown by the player: flies as a projectile and bowls over other thugs. */
+  thrownBy(by: Fighter, dir: number) {
+    this.holder = null; this.thrower = by; this.tossHits.clear();
+    this.setState('held');
+    this.takeHit({ damage: 14, knockback: 520, launch: 380, heavy: true, dir, hitstop: 0, source: by, sfx: 'heavy', point: { x: this.x, y: this.z - 60 } });
+    this.scene.audio.play('heavy');
+  }
+
   takeHit(info: HitInfo): boolean {
     if (!this.alive || this.state === 'dead') return false;
     this.hp -= info.damage;
     this.hitsTaken++;
     this.scene.events.emit('enemy-hit', this);
     this.face(-info.dir);
+    if (this.state === 'held' && !info.heavy && this.hp > 0) {
+      this.flash(0xffffff, 1); this.squash = 0.12; this.shakeUntil = performance.now() + 90;
+      this.play('hit2', false, 'hit');
+      return true;
+    }
     const heavyEnough = info.heavy || this.hp <= 0 || (!this.stats.armor && this.hitsTaken % 4 === 0);
     if (this.hp <= 0) {
       this.attackDef = null; this.releaseSlot();
@@ -85,9 +118,10 @@ export class Enemy extends Fighter {
       this.setState('hurt');
       this.hitstunUntil = this.now + 300;
       this.vx = info.dir * info.knockback / this.weight; this.vz = 0;
-      this.play('hit', false, 'crouch');
+      this.play(Math.random() < 0.5 ? 'hit' : 'hit2', false, 'hit', 'crouch');
     }
     this.flash(0xffffff, 1);
+    this.squash = info.heavy ? -0.1 : 0.1;
     return true;
   }
 
@@ -103,13 +137,14 @@ export class Enemy extends Fighter {
 
   private startThrow() {
     this.setState('throw'); this.thrown = false; this.attackStart = this.now;
-    this.playTimed('punch', [1, 3], 520, 'punch');
+    this.playTimed('throw', undefined, 520, 'punch');
     this.vx = 0; this.vz = 0;
     this.nextThrowAt = this.now + this.stats.ranged!.interval + Phaser.Math.Between(-200, 300);
   }
 
   protected onLand(_hard: boolean) {
-    if (this.state === 'knockdown') { this.setState('lying'); this.vx = 0; this.play('lying', false, 'knockdown', 'crouch'); this.scene.effects.dust(this.x, this.z, -this.facing, 1); }
+    this.thrower = null;
+    if (this.state === 'knockdown') { this.squash = 0.2; this.scene.effects.shake(0.003, 80); this.setState('lying'); this.vx = 0; this.play('lying', false, 'knockdown', 'crouch'); this.scene.effects.dust(this.x, this.z, -this.facing, 1); }
     if (this.state === 'dead' && !this.dying) {
       this.dying = true; this.vx = 0;
       this.play('lying', false, 'knockdown', 'crouch');
@@ -129,8 +164,9 @@ export class Enemy extends Fighter {
     switch (this.state) {
       case 'dead': break;
       case 'knockdown': break;
-      case 'lying': if (this.stateTime > 700) { this.setState('getup'); this.play('crouch', false, 'idle'); this.invulnerableUntil = time + 600; } break;
-      case 'getup': if (this.stateTime > 350) { this.setState('wait'); this.waitUntil = time + 200; } break;
+      case 'held': this.vx = 0; this.vz = 0; break;
+      case 'lying': if (this.stateTime > 650) { this.setState('getup'); this.playTimed('getup', undefined, 420, 'crouch'); this.invulnerableUntil = time + 600; } break;
+      case 'getup': if (this.stateTime > 420) { this.setState('wait'); this.waitUntil = time + 200; } break;
       case 'hurt': if (time >= this.hitstunUntil) this.setState('wait'); break;
       case 'attack': {
         const def = this.attackDef!;
@@ -159,9 +195,11 @@ export class Enemy extends Fighter {
         else this.updateMelee(time, dx, dist, dz);
       }
     }
-    this.separate();
+    if (this.thrower && !this.grounded) this.bowl();
+    if (this.state !== 'held') this.separate();
+    if (this.state === 'held' && this.holder) { this.syncSprite(dt); return; }
     this.integrate(dt, (this.state === 'approach' || this.state === 'circle' || this.state === 'retreat') ? 0 : drag);
-    this.syncSprite();
+    this.syncSprite(dt);
     if (this.weaponSprite) {
       const swinging = this.state === 'attack';
       const t = swinging ? Phaser.Math.Clamp((time - this.attackStart) / (this.attackDef?.duration ?? 1), 0, 1) : 0;
@@ -171,6 +209,18 @@ export class Enemy extends Fighter {
     if (this.healthBar) {
       const g = this.healthBar; g.clear();
       if (this.alive) { g.fillStyle(0x070b19, 0.7).fillRect(this.x - 30, this.z - this.h - 150, 60, 7); g.fillStyle(0xff5a3c, 1).fillRect(this.x - 29, this.z - this.h - 149, 58 * Math.max(0, this.hp / this.maxHp), 5); g.setDepth(this.z + 0.2); }
+    }
+  }
+
+  /** A thrown body knocks down the thugs it flies into. */
+  private bowl() {
+    for (const o of this.scene.enemies) {
+      if (o === this || !o.alive || this.tossHits.has(o) || o.state === 'held') continue;
+      if (Math.abs(o.x - this.x) < 44 && Math.abs(o.z - this.z) < 22 && this.h < 110) {
+        this.tossHits.add(o);
+        this.scene.damage.applyDirect(o, { damage: 14, knockback: 380, launch: 280, heavy: true, dir: Math.sign(this.vx) || 1, hitstop: 0, source: this.thrower, sfx: 'heavy', point: { x: o.x, y: o.z - 60 } });
+        this.scene.effects.hitstop(60);
+      }
     }
   }
 

@@ -4,22 +4,36 @@ interface AnimSpec { rate: number; repeat: number; yoyo?: boolean }
 
 /** Frame rate / looping per animation name. Frame counts come from each atlas. */
 const SPECS: Record<string, AnimSpec> = {
-  idle: { rate: 5, repeat: -1, yoyo: true },
-  walk: { rate: 10, repeat: -1 },
-  run: { rate: 14, repeat: -1 },
+  idle: { rate: 8, repeat: -1 },
+  walk: { rate: 12, repeat: -1 },
+  run: { rate: 15, repeat: -1 },
   crouch: { rate: 8, repeat: 0 },
   jump_start: { rate: 12, repeat: 0 },
   jump: { rate: 8, repeat: -1 },
   fall: { rate: 8, repeat: 0 },
   punch: { rate: 14, repeat: 0 },
+  jab: { rate: 16, repeat: 0 },
+  cross: { rate: 16, repeat: 0 },
+  sweep: { rate: 12, repeat: 0 },
+  swing: { rate: 14, repeat: 0 },
+  throw: { rate: 12, repeat: 0 },
+  charge: { rate: 12, repeat: 0 },
+  airkick: { rate: 10, repeat: 0 },
+  airpunch: { rate: 10, repeat: 0 },
+  grab: { rate: 4, repeat: -1, yoyo: true },
+  knee: { rate: 14, repeat: 0 },
+  held: { rate: 4, repeat: -1, yoyo: true },
+  hit2: { rate: 12, repeat: 0 },
+  dash: { rate: 14, repeat: -1 },
+  taunt: { rate: 6, repeat: 0 },
   heavy: { rate: 8, repeat: 0 },
   kick: { rate: 14, repeat: 0 },
   special: { rate: 9, repeat: 0 },
   hit: { rate: 12, repeat: 0 },
-  knockdown: { rate: 8, repeat: 0 },
+  knockdown: { rate: 12, repeat: 0 },
   lying: { rate: 4, repeat: 0 },
-  getup: { rate: 6, repeat: 0 },
-  victory: { rate: 3, repeat: -1, yoyo: true },
+  getup: { rate: 12, repeat: 0 },
+  victory: { rate: 6, repeat: -1, yoyo: true },
   fx_dust: { rate: 10, repeat: 0 },
   fx_slash: { rate: 10, repeat: 0 },
 };
@@ -49,6 +63,14 @@ export function registerAtlasAnimations(scene: Phaser.Scene, texture: string, pr
       yoyo: spec.yoyo ?? false,
     });
     made.push(anim);
+  }
+  // aliases so older call sites ('punch') keep working with the baked 3D atlases
+  const alias: Record<string, string> = { punch: 'cross', getup: 'crouch' };
+  for (const [name, src] of Object.entries(alias)) {
+    if (made.includes(name) || !made.includes(src) || scene.anims.exists(`${key}-${name}`)) continue;
+    const base = scene.anims.get(`${key}-${src}`);
+    scene.anims.create({ key: `${key}-${name}`, frames: base.frames.map(f => ({ key: f.textureKey, frame: f.textureFrame })), frameRate: SPECS[name].rate, repeat: 0 });
+    made.push(name);
   }
   return made;
 }

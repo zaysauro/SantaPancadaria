@@ -7,8 +7,14 @@ import type { Hittable } from '../combat/Hitbox';
 import type { StageScene } from '../scenes/StageScene';
 import type { InputManager } from '../controls/InputManager';
 import { WEAPONS, type WeaponKind } from '../config/Weapons';
+import type { Enemy } from './Enemy';
 
-type PState = 'idle' | 'move' | 'air' | 'land' | 'dash' | 'attack' | 'special' | 'pickup' | 'hurt' | 'knockdown' | 'lying' | 'getup' | 'dead' | 'victory' | 'cutscene';
+type PState = 'idle' | 'move' | 'air' | 'land' | 'dash' | 'attack' | 'special' | 'pickup' | 'hurt' | 'knockdown' | 'lying' | 'getup' | 'dead' | 'victory' | 'cutscene' | 'grab';
+
+const BUFFER_MS = 170;
+
+/** Moves `v` towards `target` by at most `step`. */
+function approach(v: number, target: number, step: number) { return v < target ? Math.min(target, v + step) : Math.max(target, v - step); }
 
 export class Player extends Fighter {
   readonly side = 'player' as const;
@@ -32,6 +38,11 @@ export class Player extends Fighter {
   private trailEvent: Phaser.Time.TimerEvent | null = null;
   private weaponSprite: Phaser.GameObjects.Image;
   weapon: { kind: WeaponKind; uses: number } | null = null;
+  /** Enemy currently held in a grab. */
+  grabbed: Enemy | null = null;
+  private grabKnees = 0;
+  private grabNextKnee = 0;
+  private grabReadyAt = 0;
   score = 0;
   coins = 0;
 
@@ -48,7 +59,7 @@ export class Player extends Fighter {
   addEnergy(v: number) { this.energy[this.hero] = Phaser.Math.Clamp(this.energy[this.hero] + v, 0, this.stats.maxEnergy); }
   heal(v: number) { this.hp = Math.min(this.maxHp, this.hp + v); }
 
-  get busy() { return ['attack', 'special', 'pickup', 'hurt', 'knockdown', 'lying', 'getup', 'dead', 'cutscene', 'victory'].includes(this.state); }
+  get busy() { return ['attack', 'special', 'pickup', 'hurt', 'knockdown', 'lying', 'getup', 'dead', 'cutscene', 'victory', 'grab'].includes(this.state); }
   get controllable() { return !['pickup', 'hurt', 'knockdown', 'lying', 'getup', 'dead', 'cutscene', 'victory'].includes(this.state); }
   get attacking() { return this.state === 'attack' || this.state === 'special'; }
 
@@ -157,6 +168,7 @@ export class Player extends Fighter {
   // ------------------------------------------------------------------ damage
   takeHit(info: HitInfo): boolean {
     if (!this.alive || this.invulnerable || this.state === 'dead' || this.state === 'dash') return false;
+    this.releaseGrab(false);
     this.hp = Math.max(0, this.hp - info.damage);
     this.attackDef = null; this.trailEvent?.remove();
     this.vx = info.dir * info.knockback * 0.8; this.vz = 0; this.vh = info.heavy ? Math.max(info.launch, 260) : (this.h > 0 ? 120 : 0);
@@ -179,7 +191,7 @@ export class Player extends Fighter {
     } else {
       this.setState('hurt');
       this.hitstunUntil = this.now + 320;
-      this.play('hit', false, 'crouch');
+      this.play(info.point.y < this.z - 85 ? 'hit' : 'hit2', false, 'hit', 'crouch');
       this.invulnerableUntil = this.now + 800;
       this.blink(800);
     }
@@ -199,6 +211,7 @@ export class Player extends Fighter {
 
   protected onLand(hard: boolean) {
     if (this.state === 'air' || this.state === 'attack') {
+      this.squash = hard ? 0.26 : 0.17;
       if (this.state === 'attack') this.endAttack();
       this.setState('land');
       this.play('crouch', false, 'jump_start', 'idle');
@@ -229,8 +242,9 @@ export class Player extends Fighter {
     switch (this.state) {
       case 'dead': if (this.grounded && this.stateTime > 1400 && !this.sprite.getData('reported')) { this.sprite.setData('reported', true); this.scene.onPlayerDied(); } break;
       case 'knockdown': break;
-      case 'lying': if (this.stateTime > 650) { this.setState('getup'); this.play('crouch', false, 'getup', 'idle'); this.vx = 0; } break;
-      case 'getup': if (this.stateTime > 320) { this.setState('idle'); this.blink(900); } break;
+      case 'lying': if (this.stateTime > 480) { this.setState('getup'); this.playTimed('getup', undefined, 380, 'crouch'); this.vx = 0; } break;
+      case 'getup': if (this.stateTime > 380) { this.setState('idle'); this.blink(900); } break;
+      case 'grab': this.updateGrab(time); break;
       case 'pickup': if (this.stateTime > 260) this.setState('idle'); break;
       case 'hurt': if (time >= this.hitstunUntil) this.setState(this.grounded ? 'idle' : 'air'); break;
       case 'cutscene': case 'victory': break;
@@ -245,7 +259,13 @@ export class Player extends Fighter {
         this.scene.damage.resolve(this, def, this.scene.hostiles(), this.hitSet, mul, reach);
         if (this.state === 'special' && !this.specialFired) { this.specialFired = true; this.fireSpecial(); }
       }
-      if (this.input.justPressed('attack')) this.comboBuffered = true;
+      if (this.input.justPressed('attack')) { this.comboBuffered = true; this.input.clearBuffer('attack'); }
+      // cancels after a connecting hit: special, dash or jump out of the recovery
+      if (this.attackLanded && this.state === 'attack' && t > def.activeTo - 20 && this.grounded) {
+        const inp = this.input;
+        if (inp.peekBuffered('special', time, BUFFER_MS) && !this.weapon && this.currentEnergy >= st.special.cost) { inp.clearBuffer('special'); this.endAttack(); this.trySpecial(); }
+        else if (inp.peekBuffered('dash', time, BUFFER_MS) || inp.peekBuffered('jump', time, BUFFER_MS)) { this.endAttack(); this.comboBuffered = false; }
+      }
       // on hit, the recovery can be cancelled into the next combo step a bit earlier
       const cancelAt = this.attackLanded ? def.activeTo + 60 : def.duration;
       if (t >= def.duration || (this.comboBuffered && t >= cancelAt && this.state === 'attack' && this.grounded)) {
@@ -258,7 +278,7 @@ export class Player extends Fighter {
       this.scene.damage.resolve(this, { id: 'dash', anim: 'run', duration: 1, activeFrom: 0, activeTo: 1, box: { dx: 0, dy: -90, w: 50, h: 80 }, damage: st.dashDamage, knockback: 160, launch: 60, lunge: 0, energyGain: 3, sfx: 'punch' }, this.scene.hostiles(), this.dashHitSet);
     }
     this.integrate(dt, this.state === 'move' || this.state === 'dash' ? 0 : drag);
-    this.syncSprite();
+    this.syncSprite(dt);
     this.syncWeapon();
   }
 
@@ -273,12 +293,12 @@ export class Player extends Fighter {
   private fireSpecial() {
     const sp = this.stats.special;
     if (sp.projectile === 'crescent') {
-      this.scene.projectiles.spawn({ x: this.x + this.facing * 40, z: this.z, h: 60, vx: this.facing * 520, vh: 0, frame: 'miyuki/fx_slash/1', texture: 'miyuki', side: 'player', damage: 14, gravity: false, lifetime: 900, scale: 0.75, pierce: true, flipX: this.facing < 0, tint: 0xffffff, knockback: 300, launch: 200, heavy: true, spin: 0 });
+      this.scene.projectiles.spawn({ x: this.x + this.facing * 40, z: this.z, h: 60, vx: this.facing * 520, vh: 0, frame: undefined, texture: 'fx_crescent', side: 'player', damage: 14, gravity: false, lifetime: 900, scale: 0.8, pierce: true, flipX: this.facing < 0, tint: 0xffffff, knockback: 300, launch: 200, heavy: true, spin: 0 });
       this.scene.effects.ring(this.x, this.z - 60, 'magenta', 2.4);
     } else {
       this.scene.effects.ring(this.x + this.facing * 60, this.z - 60, 'cyan', 3);
       this.scene.effects.burst(this.x + this.facing * 70, this.z - 70, 0x2ee6ff, 24, 320);
-      this.scene.projectiles.spawn({ x: this.x + this.facing * 30, z: this.z, h: 20, vx: this.facing * 420, vh: 0, frame: 'ball_cyan', texture: 'items', side: 'player', damage: 10, gravity: false, lifetime: 700, scale: 1.1, pierce: true, flipX: false, tint: 0xffffff, knockback: 240, launch: 160, heavy: false, spin: 0 });
+      this.scene.projectiles.spawn({ x: this.x + this.facing * 30, z: this.z, h: 20, vx: this.facing * 420, vh: 0, frame: undefined, texture: 'fx_wave', side: 'player', damage: 10, gravity: false, lifetime: 700, scale: 0.75, pierce: true, flipX: false, tint: 0xffffff, knockback: 240, launch: 160, heavy: false, spin: 0 });
       this.scene.effects.shake(0.008, 200);
     }
   }
@@ -290,36 +310,39 @@ export class Player extends Fighter {
 
     if (inp.justPressed('switch')) this.switchHero();
 
-    // --- dash / dodge
+    // --- dash / dodge (buffered, so a press slightly before recovery still fires)
     if (this.state === 'dash') {
-      if (time >= this.dashUntil) this.setState(grounded ? 'idle' : 'air');
-      else { this.vx = this.facing * st.dashSpeed; this.vz = ay * st.dashSpeed * 0.3; }
-    } else if (inp.justPressed('dash') && time >= this.dashReadyAt && !this.attacking && grounded) {
+      if (time >= this.dashUntil) { this.setState(grounded ? 'idle' : 'air'); this.vx *= 0.55; }
+      else { const k = 1 - (time - (this.dashUntil - st.dashDuration)) / st.dashDuration; this.vx = this.facing * st.dashSpeed * (0.55 + 0.45 * k); this.vz = ay * st.dashSpeed * 0.3; }
+    } else if (time >= this.dashReadyAt && !this.attacking && grounded && inp.consumeBuffered('dash', time, BUFFER_MS)) {
       if (ax !== 0) this.face(ax);
       this.setState('dash'); this.dashUntil = time + st.dashDuration; this.dashReadyAt = time + st.dashCooldown; this.dashHitSet.clear();
       this.vx = this.facing * st.dashSpeed;
-      this.play('run', false, 'walk');
+      this.squash = -0.08;
+      this.play('dash', false, 'run', 'walk');
       this.scene.effects.dust(this.x, this.z, this.facing, 1.2);
       this.scene.effects.trail(this.sprite, this.color, st.dashDuration);
       this.scene.audio.play('dash');
     }
 
-    // --- 8-way movement with acceleration (no sliding)
+    // --- 8-way movement: frame-rate independent acceleration, quick turn-around
     if (this.state !== 'dash' && !this.attacking && this.state !== 'land') {
       const target = ax * st.runSpeed;
-      const accel = (grounded ? st.accel : st.airAccel) * dt;
-      if (ax !== 0) { this.vx = Phaser.Math.Linear(this.vx, target, Math.min(1, accel / st.runSpeed * 1.6)); this.face(ax); }
-      else { const d = (grounded ? st.groundDrag : st.airDrag) * dt; this.vx = Math.abs(this.vx) <= d ? 0 : this.vx - Math.sign(this.vx) * d; }
+      const turning = ax !== 0 && Math.sign(this.vx) !== 0 && Math.sign(this.vx) !== ax;
+      const a = (grounded ? st.accel : st.airAccel) * (turning ? 2.6 : 1) * dt;
+      if (ax !== 0) { this.vx = approach(this.vx, target, a); if (grounded || Math.abs(this.vx) < 60) this.face(ax); }
+      else { const d = (grounded ? st.groundDrag : st.airDrag) * dt; this.vx = approach(this.vx, 0, d); }
       const tz = ay * st.runSpeed * DEPTH_SPEED_RATIO;
-      this.vz = grounded ? Phaser.Math.Linear(this.vz, tz, 0.35) : this.vz * 0.98;
+      this.vz = grounded ? approach(this.vz, tz, st.accel * DEPTH_SPEED_RATIO * 1.4 * dt) : this.vz * Math.exp(-dt * 1.5);
     } else if (this.attacking || this.state === 'land') {
-      this.vz = 0;
+      this.vz = approach(this.vz, 0, 2400 * dt);
     }
 
-    // --- jump (buffered)
-    if (!this.attacking && this.state !== 'dash' && grounded && inp.consumeBuffered('jump', time, 140)) {
+    // --- jump (buffered) with variable height
+    if (!this.attacking && this.state !== 'dash' && grounded && inp.consumeBuffered('jump', time, BUFFER_MS)) {
       this.vh = -st.jumpVelocity;
       this.setState('air');
+      this.squash = -0.16;
       this.play('jump_start', false, 'jump');
       this.scene.time.delayedCall(90, () => { if (this.state === 'air') this.play('jump', false, 'fall'); });
       this.scene.effects.dust(this.x, this.z, this.facing, 0.8);
@@ -327,10 +350,16 @@ export class Player extends Fighter {
     }
     if (inp.justReleased('jump') && this.vh > 120) this.vh *= st.jumpCut;
 
-    // --- attacks
+    // --- grab: walking into a staggered or idle thug at close range
+    if (this.state === 'move' && grounded && !this.weapon && time >= this.grabReadyAt && ax !== 0) {
+      const e = this.scene.enemies.find(en => en.grabbable && Math.abs(en.x - this.x) < 40 && Math.abs(en.z - this.z) < 12 && Math.sign(en.x - this.x) === ax);
+      if (e) { this.startGrab(e); return; }
+    }
+
+    // --- attacks (buffered)
     if (!this.attacking && this.state !== 'dash') {
-      if (inp.justPressed('attack')) this.tryAttack();
-      else if (inp.justPressed('special')) { if (grounded) this.trySpecial(); else this.startAttack(this.stats.air); }
+      if (inp.consumeBuffered('attack', time, BUFFER_MS)) this.tryAttack();
+      else if (inp.consumeBuffered('special', time, BUFFER_MS)) { if (grounded) this.trySpecial(); else this.startAttack(this.stats.air); }
     }
     if (this.attacking || this.state === 'dash') return;
 
@@ -340,16 +369,67 @@ export class Player extends Fighter {
       this.setState('air');
       if (this.vh < -60) this.play('fall', true, 'jump');
     } else if (this.state === 'land') {
-      if (this.stateTime > 100) this.setState('idle');
+      if (this.stateTime > 70) this.setState('idle');
     } else if (speed > 18) {
       this.setState('move');
-      if (Math.abs(this.vx) > st.walkSpeed + 30) { this.play('run', true, 'walk'); this.sprite.anims.timeScale = Phaser.Math.Clamp(speed / st.runSpeed, 0.7, 1.3); }
+      if (Math.abs(this.vx) > st.walkSpeed + 30) { this.play('run', true, 'walk'); this.sprite.anims.timeScale = Phaser.Math.Clamp(speed / st.runSpeed, 0.75, 1.3); }
       else { this.play('walk', true, 'run'); this.sprite.anims.timeScale = Phaser.Math.Clamp(speed / st.walkSpeed, 0.6, 1.4); }
       this.stepTimer += dt * speed;
       if (this.stepTimer > 95) { this.stepTimer = 0; this.scene.audio.play('step'); if (Math.abs(this.vx) > st.walkSpeed) this.scene.effects.dust(this.x - this.facing * 10, this.z, this.facing, 0.5); }
     } else {
       this.setState('idle'); this.sprite.anims.timeScale = 1; this.play('idle', true);
     }
+  }
+
+  // ------------------------------------------------------------------ grab
+  private startGrab(e: Enemy) {
+    this.grabbed = e; this.grabKnees = 0; this.grabNextKnee = this.now + 120;
+    this.setState('grab'); this.vx = 0; this.vz = 0;
+    this.face(Math.sign(e.x - this.x) || this.facing);
+    this.z = e.z = (this.z + e.z) / 2;
+    e.setHeld(this);
+    this.play('grab', false, 'idle');
+    this.scene.audio.play('pickup');
+  }
+
+  private releaseGrab(push: boolean) {
+    const e = this.grabbed;
+    if (!e) return;
+    this.grabbed = null;
+    this.grabReadyAt = this.now + 700;
+    e.releaseHeld(push ? this.facing : 0);
+    if (this.state === 'grab') this.setState('idle');
+  }
+
+  private updateGrab(time: number) {
+    const e = this.grabbed, inp = this.input;
+    if (!e || !e.alive || e.state !== 'held') { this.grabbed = null; this.grabReadyAt = time + 400; this.setState('idle'); return; }
+    e.x = this.x + this.facing * 36; e.z = this.z;
+    const ax = inp.axis();
+    if (this.stateTime > 1800) { this.releaseGrab(true); return; }
+    if (time < this.grabNextKnee) return;
+    const pressed = inp.consumeBuffered('attack', time, BUFFER_MS) || inp.consumeBuffered('special', time, BUFFER_MS);
+    if (!pressed) { if (this.sprite.anims.currentAnim?.key.endsWith('knee') && !this.sprite.anims.isPlaying) this.play('grab', false, 'idle'); return; }
+    const toss = this.grabKnees >= 2 || (ax !== 0 && ax !== this.facing);
+    if (!toss) {
+      this.grabKnees++;
+      this.grabNextKnee = time + 230;
+      this.playTimed('knee', undefined, 230, 'jab');
+      this.scene.time.delayedCall(90, () => {
+        if (this.grabbed !== e) return;
+        this.scene.damage.applyDirect(e, { damage: 6, knockback: 0, launch: 0, heavy: false, dir: this.facing, hitstop: 50, source: this, sfx: 'hit', point: { x: e.x - this.facing * 8, y: e.z - 70 } });
+        this.scene.effects.hitstop(45);
+        this.addEnergy(5); this.score += 20;
+      });
+      return;
+    }
+    // throw: forward, or over the shoulder when holding back
+    const dir = ax !== 0 && ax !== this.facing ? -this.facing : this.facing;
+    this.grabbed = null; this.grabReadyAt = time + 600;
+    if (dir !== this.facing) { this.face(dir); e.x = this.x + dir * 30; }
+    this.startAttack({ ...this.stats.combo[0], id: 'toss', anim: 'throw', damage: 0, duration: 380, activeFrom: 9999, activeTo: 9999, lunge: 0 });
+    e.thrownBy(this, dir);
+    this.scene.effects.shake(0.006, 140);
   }
 
   // ------------------------------------------------------------------ cutscenes

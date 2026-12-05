@@ -1,0 +1,325 @@
+// 3D street props for the baker. Real-world centimetres, ground at y=0,
+// centred on x=0, the visible front faces +Z (towards the camera).
+import * as THREE from 'three';
+import { mat, taper, sphere, rbox, mesh, D } from './rig.js';
+
+const cyl = (rt, rb, h, s = 24) => new THREE.CylinderGeometry(rt, rb, h, s);
+const box = (w, h, d) => new THREE.BoxGeometry(w, h, d);
+const glow = (color, ei = 1.6) => mat(color, 'leather', { emissive: color, ei, rough: 0.3 });
+const metal = (color, rough = 0.45) => mat(color, 'leather', { metal: 0.7, rough });
+const glass = (color = '#7fb6d8', opacity = 0.35) => new THREE.MeshStandardMaterial({ color, transparent: true, opacity, roughness: 0.05, metalness: 0.2 });
+
+function textTex(text, bg, fg, w = 512, h = 128, font = 'bold 84px Impact, Arial Black, sans-serif') {
+  const c = document.createElement('canvas'); c.width = w; c.height = h;
+  const g = c.getContext('2d');
+  g.fillStyle = bg; g.fillRect(0, 0, w, h);
+  g.fillStyle = fg; g.font = font; g.textAlign = 'center'; g.textBaseline = 'middle';
+  g.shadowColor = fg; g.shadowBlur = 14; g.fillText(text, w / 2, h / 2 + 4);
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
+  return t;
+}
+function fenceTex() {
+  const c = document.createElement('canvas'); c.width = c.height = 128;
+  const g = c.getContext('2d');
+  g.strokeStyle = '#c8ccd2'; g.lineWidth = 3;
+  for (let i = -128; i < 256; i += 16) { g.beginPath(); g.moveTo(i, 0); g.lineTo(i + 128, 128); g.stroke(); g.beginPath(); g.moveTo(i + 128, 0); g.lineTo(i, 128); g.stroke(); }
+  const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(4, 3);
+  return t;
+}
+
+function wheel(parent, x, z, r = 30, w = 20) {
+  mesh(cyl(r, r, w, 28), mat('#141416', 'leather', { rough: 0.8 }), parent, [x, r, z], [1, 1, 1], [Math.PI / 2, 0, 0]);
+  mesh(cyl(r * 0.55, r * 0.55, w + 1, 18), metal('#b8bcc4', 0.3), parent, [x, r, z], [1, 1, 1], [Math.PI / 2, 0, 0]);
+}
+
+function car(color) {
+  const o = new THREE.Object3D();
+  const body = mat(color, 'leather', { rough: 0.28, metal: 0.35 });
+  mesh(rbox(380, 70, 170, 22), body, o, [0, 62, 0]);
+  mesh(rbox(220, 62, 150, 26), body, o, [-20, 120, 0]);
+  const win = mat('#1c2632', 'leather', { rough: 0.08, metal: 0.6 });
+  mesh(rbox(204, 46, 152, 16), win, o, [-20, 124, 0]);
+  mesh(rbox(10, 54, 152, 4), body, o, [-30, 122, 0]);
+  for (const x of [-120, 120]) for (const z of [-70, 70]) wheel(o, x, z, 31, 22);
+  for (const z of [-55, 55]) { mesh(rbox(6, 14, 30, 4), glow('#fff4c8', 2.2), o, [190, 72, z]); mesh(rbox(6, 12, 26, 4), glow('#ff2a2a', 1.6), o, [-190, 74, z]); }
+  mesh(rbox(10, 16, 160, 6), metal('#2a2a2e'), o, [190, 40, 0]); mesh(rbox(10, 16, 160, 6), metal('#2a2a2e'), o, [-190, 40, 0]);
+  return o;
+}
+
+function crate(size) {
+  const o = new THREE.Object3D();
+  const wood = mat('#a8743c', 'canvas'), dark = mat('#7a5226', 'canvas');
+  mesh(rbox(size, size, size, 2), wood, o, [0, size / 2, 0]);
+  const t = size * 0.12;
+  for (const y of [t / 2, size - t / 2]) for (const z of [-1, 1]) mesh(box(size + 1, t, t), dark, o, [0, y, z * (size / 2 - t / 2 + 0.6)]);
+  for (const x of [-1, 1]) for (const z of [-1, 1]) mesh(box(t, size + 1, t), dark, o, [x * (size / 2 - t / 2 + 0.6), size / 2, z * (size / 2 - t / 2 + 0.6)]);
+  mesh(box(size * 1.3, t * 0.9, 2), dark, o, [0, size / 2, size / 2 + 0.8], [1, 1, 1], [0, 0, D(45)]);
+  return o;
+}
+
+function drumP(color, label, h = 88) {
+  const o = new THREE.Object3D();
+  const m = metal(color, 0.5);
+  mesh(cyl(29, 29, h, 30), m, o, [0, h / 2, 0]);
+  for (const y of [4, h * 0.33, h * 0.66, h - 4]) mesh(new THREE.TorusGeometry(29.5, 1.6, 8, 30), m, o, [0, y, 0], [1, 1, 1], [Math.PI / 2, 0, 0]);
+  if (label) mesh(box(26, 22, 2), mat(label, 'leather'), o, [0, h * 0.5, 29.5]);
+  mesh(cyl(4, 4, 2, 12), metal('#888'), o, [12, h + 1, 8]);
+  return o;
+}
+
+export const PROPS = {
+  car_a: () => car('#b3262e'),
+  car_b: () => car('#2a5aa8'),
+  crate: () => crate(66),
+  crate_big: () => crate(92),
+  drum: () => drumP('#a82424', '#f2c21b'),
+  barrel: () => {
+    const o = new THREE.Object3D(); const m = mat('#2f5fb8', 'leather', { rough: 0.35 });
+    mesh(taper(27, 27, 72, { bulge: 4 }), m, o, [0, 76, 0]);
+    for (const y of [20, 52]) mesh(new THREE.TorusGeometry(29, 2, 8, 30), m, o, [0, y, 0], [1, 1, 1], [Math.PI / 2, 0, 0]);
+    return o;
+  },
+  trash_can: () => {
+    const o = new THREE.Object3D(); const m = metal('#2f6a46', 0.55);
+    mesh(cyl(27, 23, 70, 28), m, o, [0, 35, 0]);
+    for (let i = 0; i < 14; i++) { const a = (i / 14) * Math.PI * 2; mesh(box(2, 66, 3), m, o, [Math.cos(a) * 26, 35, Math.sin(a) * 26], [1, 1, 1], [0, -a, 0]); }
+    mesh(sphere(29, 24, 10, 0, Math.PI * 2, 0, Math.PI / 2), m, o, [0, 70, 0], [1, 0.32, 1]);
+    mesh(new THREE.TorusGeometry(6, 1.5, 6, 12, Math.PI), metal('#ccc'), o, [0, 79, 0]);
+    return o;
+  },
+  trash_bag: () => {
+    const o = new THREE.Object3D(); const m = mat('#16161c', 'leather', { rough: 0.25 });
+    mesh(sphere(30, 18, 14), m, o, [-14, 26, 0], [1.1, 0.85, 0.9]); mesh(sphere(26, 18, 14), m, o, [22, 22, 6], [1, 0.85, 0.9]);
+    mesh(taper(5, 2, 12), m, o, [-14, 58, 0]);
+    return o;
+  },
+  cone: () => {
+    const o = new THREE.Object3D(); const or = mat('#ff6a10', 'leather', { rough: 0.4 });
+    mesh(rbox(38, 4, 38, 1.5), or, o, [0, 2, 0]);
+    mesh(cyl(2.5, 15, 44, 20), or, o, [0, 26, 0]);
+    mesh(cyl(9.2, 11.6, 9, 20), mat('#f4f4f4', 'leather'), o, [0, 24, 0]);
+    return o;
+  },
+  vending: () => {
+    const o = new THREE.Object3D();
+    mesh(rbox(96, 186, 78, 4), mat('#c22a38', 'leather', { rough: 0.35 }), o, [0, 93, 0]);
+    mesh(box(62, 120, 2), glow('#d8ecff', 0.45), o, [-10, 112, 39.5]);
+    for (let r = 0; r < 4; r++) for (let c = 0; c < 4; c++) mesh(cyl(4, 4, 14, 10), glow(['#ff4040', '#40c0ff', '#ffd040', '#60ff80'][(r + c) % 4], 0.8), o, [-30 + c * 14, 70 + r * 28, 36]);
+    mesh(box(16, 50, 2), mat('#1a1a1e', 'leather'), o, [34, 120, 39.5]);
+    mesh(box(70, 16, 3), mat('#111', 'leather'), o, [-10, 24, 39.5]);
+    mesh(box(96, 20, 2), glow('#ffffff', 1.4), o, [0, 178, 39.5]);
+    return o;
+  },
+  newsbox: () => {
+    const o = new THREE.Object3D(); const m = metal('#2a62b8', 0.45);
+    mesh(rbox(50, 62, 46, 3), m, o, [0, 62, 0]);
+    mesh(box(36, 26, 2), glass('#d8e8f0', 0.6), o, [0, 72, 23.5]);
+    mesh(sphere(25, 20, 8, 0, Math.PI * 2, 0, Math.PI / 2), m, o, [0, 93, 0], [1, 0.3, 0.92]);
+    for (const x of [-20, 20]) for (const z of [-18, 18]) mesh(cyl(2, 2, 32, 8), metal('#333'), o, [x, 16, z]);
+    return o;
+  },
+  table: () => {
+    const o = new THREE.Object3D();
+    mesh(cyl(56, 56, 5, 36), mat('#c83c5a', 'leather', { rough: 0.3 }), o, [0, 76, 0]);
+    mesh(cyl(4, 4, 72, 10), metal('#222'), o, [0, 38, 0]);
+    mesh(cyl(26, 28, 4, 24), metal('#222'), o, [0, 2, 0]);
+    mesh(cyl(4, 4, 18, 12), glass('#6ad06a', 0.75), o, [10, 88, 6]); mesh(cyl(7, 7, 2, 16), mat('#f2c21b', 'skin'), o, [-18, 80, -6]);
+    return o;
+  },
+  chair: () => {
+    const o = new THREE.Object3D(); const m = metal('#34343c', 0.4), seat = mat('#c83c5a', 'leather', { rough: 0.35 });
+    mesh(rbox(44, 5, 42, 2), seat, o, [0, 46, 0]);
+    mesh(rbox(5, 42, 42, 2), seat, o, [-20, 72, 0], [1, 1, 1], [0, 0, D(-6)]);
+    for (const x of [-18, 18]) for (const z of [-17, 17]) mesh(cyl(1.6, 1.6, 46, 8), m, o, [x, 23, z]);
+    return o;
+  },
+  speaker: () => {
+    const o = new THREE.Object3D();
+    mesh(rbox(92, 168, 62, 4), mat('#18181c', 'leather', { rough: 0.6 }), o, [0, 84, 0]);
+    for (const [y, r] of [[118, 30], [48, 30]]) {
+      mesh(cyl(r, r, 3, 32), mat('#0a0a0c', 'knit'), o, [0, y, 31], [1, 1, 1], [Math.PI / 2, 0, 0]);
+      mesh(new THREE.TorusGeometry(r, 2.4, 8, 32), glow('#ff3fa4', 1.6), o, [0, y, 32]);
+      mesh(sphere(9, 14, 10), metal('#3a3a40', 0.3), o, [0, y, 31], [1, 1, 0.5]);
+    }
+    return o;
+  },
+  planter: () => {
+    const o = new THREE.Object3D();
+    mesh(rbox(78, 52, 70, 3), mat('#9a5636', 'canvas'), o, [0, 26, 0]);
+    const g = mat('#2f7a3a', 'knit');
+    for (const [x, y, z, r] of [[-18, 64, 0, 24], [16, 70, 6, 26], [0, 86, -6, 22], [-4, 62, 18, 18]]) mesh(sphere(r, 14, 10), g, o, [x, y, z]);
+    return o;
+  },
+  server: () => {
+    const o = new THREE.Object3D();
+    mesh(rbox(110, 186, 82, 3), metal('#1e2632', 0.5), o, [0, 93, 0]);
+    for (let i = 0; i < 10; i++) {
+      mesh(box(96, 12, 2), metal('#2c3644', 0.4), o, [0, 22 + i * 16, 41.5]);
+      for (let j = 0; j < 5; j++) mesh(box(3, 3, 2), glow(Math.random() < 0.7 ? '#40ff9a' : '#ff4040', 2.2), o, [26 + j * 5, 22 + i * 16, 42.5]);
+    }
+    return o;
+  },
+  camera: () => {
+    const o = new THREE.Object3D(); const m = mat('#d8dade', 'leather', { rough: 0.35 });
+    mesh(box(8, 40, 8), metal('#444'), o, [-20, 20, 0]);
+    mesh(rbox(40, 18, 18, 4), m, o, [0, 44, 0], [1, 1, 1], [0, 0, D(-12)]);
+    mesh(cyl(6, 6, 4, 14), mat('#111', 'leather', { rough: 0.1 }), o, [20, 40, 0], [1, 1, 1], [0, 0, Math.PI / 2]);
+    mesh(sphere(2, 8, 6), glow('#ff2020', 3), o, [10, 54, 9]);
+    return o;
+  },
+  machine: () => {
+    const o = new THREE.Object3D(); const m = metal('#56646e', 0.5);
+    mesh(rbox(150, 120, 90, 4), m, o, [0, 64, 0]);
+    mesh(rbox(160, 10, 96, 2), metal('#2a2e32'), o, [0, 4, 0]);
+    mesh(box(50, 38, 2), mat('#14181c', 'leather', { rough: 0.15 }), o, [-36, 84, 45.5]);
+    for (const [x, y, c] of [[24, 96, '#ffb020'], [40, 96, '#ffb020'], [24, 80, '#ff3030'], [40, 80, '#30ff80']]) mesh(cyl(4, 4, 3, 12), glow(c, 2), o, [x, y, 46], [1, 1, 1], [Math.PI / 2, 0, 0]);
+    for (let i = 0; i < 6; i++) mesh(box(3, 50, 2), metal('#3a444c'), o, [10 + i * 10, 52, 45.5]);
+    mesh(cyl(9, 9, 60, 14), metal('#8a7a60'), o, [56, 150, -20]);
+    return o;
+  },
+  sign_exit: () => {
+    const o = new THREE.Object3D();
+    mesh(box(220, 62, 8), new THREE.MeshStandardMaterial({ map: textTex('SAÍDA  ➜', '#123a9c', '#e8f2ff'), emissive: new THREE.Color('#5a8aff'), emissiveIntensity: 0.6, emissiveMap: textTex('SAÍDA  ➜', '#123a9c', '#e8f2ff') }), o, [0, 31, 0]);
+    return o;
+  },
+  hydrant: () => {
+    const o = new THREE.Object3D(); const m = metal('#c8202a', 0.4);
+    mesh(cyl(14, 16, 6, 18), m, o, [0, 3, 0]); mesh(cyl(11, 12, 48, 18), m, o, [0, 30, 0]);
+    mesh(sphere(12, 16, 10, 0, Math.PI * 2, 0, Math.PI / 2), m, o, [0, 54, 0]);
+    mesh(cyl(3, 3, 6, 10), m, o, [0, 66, 0]);
+    for (const z of [-1, 1]) mesh(cyl(5, 5, 10, 12), m, o, [0, 38, z * 13], [1, 1, 1], [Math.PI / 2, 0, 0]);
+    mesh(cyl(6, 6, 8, 12), metal('#d8c24a'), o, [12, 36, 0], [1, 1, 1], [0, 0, Math.PI / 2]);
+    return o;
+  },
+  bench: () => {
+    const o = new THREE.Object3D(); const wood = mat('#9a6a3c', 'canvas'), m = metal('#2a2a30');
+    for (let i = 0; i < 3; i++) mesh(rbox(160, 4, 12, 1.5), wood, o, [0, 44, -14 + i * 14]);
+    for (let i = 0; i < 2; i++) mesh(rbox(160, 12, 4, 1.5), wood, o, [0, 64 + i * 16, -24], [1, 1, 1], [D(10), 0, 0]);
+    for (const x of [-66, 66]) { mesh(box(5, 44, 40), m, o, [x, 22, -4]); mesh(box(5, 46, 5), m, o, [x, 66, -24]); }
+    return o;
+  },
+  dumpster: () => {
+    const o = new THREE.Object3D(); const m = metal('#2c6a40', 0.55);
+    mesh(rbox(190, 100, 100, 4), m, o, [0, 62, 0]);
+    mesh(rbox(196, 6, 106, 2), metal('#1e4a2c'), o, [0, 116, -6], [1, 1, 1], [D(-8), 0, 0]);
+    for (let i = 0; i < 5; i++) mesh(box(4, 90, 2), metal('#245a36'), o, [-80 + i * 40, 62, 51]);
+    for (const x of [-80, 80]) wheel(o, x, 40, 9, 6);
+    mesh(box(150, 22, 2), mat('#e8e0c0', 'canvas'), o, [0, 80, 51.5]);
+    return o;
+  },
+  lamp_post: () => {
+    const o = new THREE.Object3D(); const m = metal('#1e2228', 0.5);
+    mesh(cyl(9, 11, 14, 16), m, o, [0, 7, 0]); mesh(cyl(4.5, 6, 310, 14), m, o, [0, 160, 0]);
+    mesh(new THREE.TorusGeometry(26, 3, 8, 16, Math.PI / 2), m, o, [26, 312, 0], [1, 1, 1], [0, 0, Math.PI / 2]);
+    mesh(rbox(34, 12, 22, 4), m, o, [48, 334, 0]);
+    mesh(rbox(26, 4, 16, 2), glow('#ffe2a0', 3), o, [48, 327, 0]);
+    return o;
+  },
+  lamp_round: () => {
+    const o = new THREE.Object3D(); const m = metal('#2a1e2a', 0.5);
+    mesh(cyl(10, 12, 14, 16), m, o, [0, 7, 0]); mesh(cyl(4.5, 5.5, 250, 14), m, o, [0, 130, 0]);
+    mesh(sphere(26, 24, 18), glow('#ff8ad8', 2.4), o, [0, 278, 0]);
+    mesh(cyl(10, 10, 8, 16), m, o, [0, 254, 0]);
+    return o;
+  },
+  bus_stop: () => {
+    const o = new THREE.Object3D(); const m = metal('#2c3240', 0.4);
+    for (const x of [-140, 140]) mesh(box(8, 220, 8), m, o, [x, 110, -40]);
+    mesh(rbox(310, 8, 110, 3), m, o, [0, 224, -10]);
+    mesh(box(280, 170, 2), glass('#8ab8d8', 0.3), o, [0, 120, -44]);
+    mesh(box(110, 160, 6), new THREE.MeshStandardMaterial({ map: textTex('2026', '#1a2f6a', '#9fe0ff', 256, 360, 'bold 90px Impact'), emissive: new THREE.Color('#5a8acc'), emissiveIntensity: 0.7 }), o, [-90, 118, -40]);
+    mesh(rbox(160, 6, 36, 2), mat('#9a6a3c', 'canvas'), o, [40, 48, -26]);
+    for (const x of [-30, 110]) mesh(box(5, 46, 5), m, o, [x, 24, -26]);
+    return o;
+  },
+  phone_booth: () => {
+    const o = new THREE.Object3D(); const m = metal('#c8a020', 0.45);
+    mesh(rbox(92, 8, 92, 3), m, o, [0, 4, 0]); mesh(rbox(98, 22, 98, 6), m, o, [0, 214, 0]);
+    for (const x of [-42, 42]) for (const z of [-42, 42]) mesh(box(8, 200, 8), m, o, [x, 104, z]);
+    mesh(box(84, 190, 2), glass('#a8c8e0', 0.28), o, [0, 105, 43]);
+    mesh(box(84, 190, 2), glass('#a8c8e0', 0.28), o, [43, 105, 0], [1, 1, 1], [0, Math.PI / 2, 0]);
+    mesh(rbox(26, 40, 10, 2), metal('#333'), o, [0, 120, -38]);
+    mesh(box(70, 14, 2), glow('#ffe060', 1.5), o, [0, 214, 50]);
+    return o;
+  },
+  barrier: () => {
+    const o = new THREE.Object3D();
+    const g = new THREE.Shape(); g.moveTo(-30, 0); g.lineTo(30, 0); g.lineTo(14, 26); g.lineTo(8, 80); g.lineTo(-8, 80); g.lineTo(-14, 26); g.closePath();
+    const ex = new THREE.ExtrudeGeometry(g, { depth: 170, bevelEnabled: true, bevelSize: 1.5, bevelThickness: 1.5, bevelSegments: 2 });
+    const c = document.createElement('canvas'); c.width = 256; c.height = 64; const x = c.getContext('2d');
+    for (let i = 0; i < 8; i++) { x.fillStyle = i % 2 ? '#e8e8e8' : '#d0242a'; x.beginPath(); x.moveTo(i * 40 - 20, 64); x.lineTo(i * 40 + 20, 0); x.lineTo(i * 40 + 40, 0); x.lineTo(i * 40, 64); x.fill(); }
+    const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = THREE.SRGBColorSpace; t.repeat.set(0.01, 0.01);
+    mesh(ex, mat('#cfcac0', 'canvas'), o, [0, 0, 0], [1, 1, 1], [0, Math.PI / 2, 0]).position.x = -85;
+    for (let i = 0; i < 5; i++) mesh(box(14, 24, 1), mat(i % 2 ? '#e8e8e8' : '#d0242a', 'leather'), o, [-68 + i * 34, 48, 12.5], [1, 1, 1], [0, 0, D(30)]);
+    return o;
+  },
+  container: (color) => {
+    const o = new THREE.Object3D(); const m = metal(color, 0.55);
+    mesh(box(300, 250, 230), m, o, [0, 125, 0]);
+    for (let i = 0; i < 26; i++) mesh(box(5, 236, 3), m, o, [-140 + i * 11.2, 125, 116]);
+    for (const y of [4, 246]) mesh(box(304, 8, 236), metal('#2a2a2a', 0.5), o, [0, y, 0]);
+    mesh(box(120, 50, 2), mat('#f0f0f0', 'canvas'), o, [-60, 200, 118]);
+    return o;
+  },
+  forklift: () => {
+    const o = new THREE.Object3D(); const y = mat('#f2b81a', 'leather', { rough: 0.4 }), d = metal('#222');
+    mesh(rbox(170, 70, 110, 8), y, o, [-10, 70, 0]);
+    mesh(rbox(70, 50, 100, 8), y, o, [-80, 120, 0]);
+    for (const x of [-60, 50]) for (const z of [-50, 50]) mesh(box(5, 120, 5), d, o, [x, 160, z * 0.9]);
+    mesh(rbox(120, 6, 110, 3), d, o, [-5, 222, 0]);
+    mesh(rbox(70, 30, 70, 4), mat('#1a1a1a', 'leather'), o, [-20, 120, 0]);
+    for (const z of [-40, 40]) { mesh(box(10, 220, 10), d, o, [86, 110, z]); mesh(box(90, 5, 14), d, o, [130, 6, z]); }
+    mesh(box(10, 60, 90), d, o, [92, 40, 0]);
+    for (const x of [-60, 50]) for (const z of [-58, 58]) wheel(o, x, z, 26, 18);
+    return o;
+  },
+  pipes: () => {
+    const o = new THREE.Object3D(); const m = metal('#7a6a58', 0.5), r = metal('#a24a28', 0.6);
+    for (const [y, rad, mm] of [[30, 14, m], [60, 10, r], [86, 12, m]]) mesh(cyl(rad, rad, 170, 18), mm, o, [0, y, 0], [1, 1, 1], [0, 0, Math.PI / 2]);
+    for (const x of [-70, 70]) { mesh(box(10, 100, 30), metal('#3a3a3a'), o, [x, 50, -6]); mesh(cyl(16, 16, 8, 18), m, o, [x * 0.5, 30, 0], [1, 1, 1], [0, 0, Math.PI / 2]); }
+    mesh(cyl(6, 6, 30, 12), m, o, [40, 104, 0]); mesh(new THREE.TorusGeometry(10, 3, 8, 14), glow('#ff3030', 0.6), o, [40, 118, 0], [1, 1, 1], [Math.PI / 2, 0, 0]);
+    return o;
+  },
+  pillar: () => {
+    const o = new THREE.Object3D();
+    const c = document.createElement('canvas'); c.width = 64; c.height = 256; const g = c.getContext('2d');
+    g.fillStyle = '#d6dde2'; g.fillRect(0, 0, 64, 256); g.strokeStyle = '#9aa6ae'; g.lineWidth = 2;
+    for (let y = 0; y < 256; y += 16) { g.beginPath(); g.moveTo(0, y); g.lineTo(64, y); g.stroke(); }
+    for (let y = 0; y < 256; y += 32) for (const x of [0, 32]) { g.beginPath(); g.moveTo(x + (y % 64 ? 16 : 0), y); g.lineTo(x + (y % 64 ? 16 : 0), y + 16); g.stroke(); }
+    g.fillStyle = '#2a64c8'; g.fillRect(0, 150, 64, 14);
+    const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(1, 1.8);
+    mesh(box(62, 460, 62), new THREE.MeshStandardMaterial({ map: t, roughness: 0.4 }), o, [0, 230, 0]);
+    mesh(box(76, 20, 76), metal('#3a4048'), o, [0, 10, 0]); mesh(box(80, 24, 80), metal('#3a4048'), o, [0, 452, 0]);
+    return o;
+  },
+  fence: () => {
+    const o = new THREE.Object3D(); const m = metal('#7a8088', 0.45);
+    for (const x of [-88, 88]) mesh(cyl(3, 3, 150, 10), m, o, [x, 75, 0]);
+    mesh(cyl(2.5, 2.5, 180, 10), m, o, [0, 148, 0], [1, 1, 1], [0, 0, Math.PI / 2]);
+    mesh(new THREE.PlaneGeometry(176, 140), new THREE.MeshStandardMaterial({ map: fenceTex(), alphaTest: 0.4, transparent: true, side: THREE.DoubleSide, metalness: 0.6, roughness: 0.4 }), o, [0, 76, 0]);
+    return o;
+  },
+  turnstile: () => {
+    const o = new THREE.Object3D(); const m = metal('#9aa4ae', 0.3);
+    mesh(rbox(40, 100, 90, 6), m, o, [0, 50, 0]);
+    mesh(box(30, 4, 26), glow('#40ff9a', 1.6), o, [0, 102, 20]);
+    for (let i = 0; i < 3; i++) mesh(cyl(2.5, 2.5, 50, 10), metal('#ddd', 0.2), o, [24, 70, 0], [1, 1, 1], [D(120 * i), 0, Math.PI / 2 - 0.4]);
+    return o;
+  },
+  moto: () => {
+    const o = new THREE.Object3D(); const red = mat('#d02838', 'leather', { rough: 0.25, metal: 0.4 }), d = metal('#1c1c20', 0.4);
+    for (const x of [-72, 74]) { mesh(new THREE.TorusGeometry(28, 8, 12, 28), mat('#121214', 'leather', { rough: 0.8 }), o, [x, 36, 0]); mesh(cyl(16, 16, 6, 18), metal('#b8bcc4', 0.25), o, [x, 36, 0], [1, 1, 1], [Math.PI / 2, 0, 0]); }
+    mesh(rbox(70, 30, 34, 12), red, o, [10, 84, 0]);
+    mesh(rbox(66, 12, 28, 6), mat('#141414', 'leather', { rough: 0.4 }), o, [-36, 86, 0]);
+    mesh(rbox(70, 36, 26, 8), d, o, [0, 56, 0]);
+    mesh(cyl(3, 3, 70, 10), metal('#c8ccd4', 0.2), o, [60, 66, 0], [1, 1, 1], [0, 0, D(-28)]);
+    mesh(cyl(2.5, 2.5, 60, 10), d, o, [52, 104, 0], [1, 1, 1], [Math.PI / 2, 0, 0]);
+    mesh(sphere(9, 14, 10), glow('#fff2c0', 2.2), o, [66, 96, 0], [0.6, 1, 1]);
+    mesh(cyl(5, 6, 60, 12), metal('#c8ccd4', 0.2), o, [-40, 40, 14], [1, 1, 1], [0, 0, D(80)]);
+    return o;
+  },
+};
+const container = PROPS.container;
+delete PROPS.container;
+PROPS.container_a = () => container('#b03a28');
+PROPS.container_b = () => container('#2a5aa0');

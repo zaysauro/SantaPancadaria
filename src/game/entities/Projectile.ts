@@ -6,7 +6,7 @@ import type { Hittable } from '../combat/Hitbox';
 import type { WeaponKind } from '../config/Weapons';
 
 export interface ProjectileSpec {
-  x: number; z: number; h: number; vx: number; vh: number; texture: string; frame: string; side: Side; damage: number;
+  x: number; z: number; h: number; vx: number; vh: number; texture: string; frame?: string; side: Side; damage: number;
   gravity: boolean; lifetime: number; scale: number; pierce: boolean; flipX: boolean; tint: number;
   knockback: number; launch: number; heavy: boolean; spin: number; groundHug?: boolean; dropWeapon?: WeaponKind; shatter?: boolean; vz?: number;
 }
@@ -20,7 +20,7 @@ export class ProjectileManager {
 
   spawn(spec: ProjectileSpec) {
     const s = this.scene.add.image(spec.x, spec.z - spec.h, spec.texture, spec.frame).setScale(spec.scale).setFlipX(spec.flipX).setTint(spec.tint);
-    if (spec.texture === 'items' && spec.frame.startsWith('ball')) s.setBlendMode(Phaser.BlendModes.ADD);
+    if ((spec.texture === 'items' && spec.frame?.startsWith('ball')) || spec.texture.startsWith('fx_')) s.setBlendMode(Phaser.BlendModes.ADD);
     const shadow = this.scene.add.image(spec.x, spec.z, 'items', 'shadow').setScale(0.5, 0.5).setAlpha(0.35);
     const p: P = { s, shadow, spec, x: spec.x, z: spec.z, h: spec.h, vx: spec.vx, vz: spec.vz ?? 0, vh: spec.vh, born: this.scene.time.now, hits: new Set() };
     this.list.push(p);

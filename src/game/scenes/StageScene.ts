@@ -45,6 +45,7 @@ export class StageScene extends Phaser.Scene {
   paused = false;
   kills = 0;
   private scrollX = 0;
+  private lookAhead = 0;
   private lockMin = 0;
   private lockMax = 0;
   private stageStart = 0;
@@ -220,7 +221,12 @@ export class StageScene extends Phaser.Scene {
     this.input_.update(time);
     if (this.input_.justPressed('mute')) this.audio.toggleMute();
     if (this.input_.justPressed('pause')) { this.togglePause(); return; }
-    if (this.effects.frozen) { return; }
+    if (this.effects.frozen) {
+      // hitstop: the world freezes but struck fighters shiver in place
+      const now = performance.now();
+      for (const f of [this.player, ...this.enemies, this.boss]) if (now < f.shakeUntil) f.sprite.x = f.x + (Math.random() - 0.5) * 7;
+      return;
+    }
     const dt = Math.min(delta, 50);
 
     this.player.update(time, dt);
@@ -236,12 +242,16 @@ export class StageScene extends Phaser.Scene {
     const w = this.scale.width;
     const p = this.player;
     if (!this.bossStarted) {
-      const want = Phaser.Math.Clamp(p.x - w * 0.42, this.lockMin, Math.min(this.lockMax - w, this.def.length - w));
-      if (want > this.scrollX) this.scrollX = Phaser.Math.Linear(this.scrollX, want, 0.08);
+      // look ahead in the facing direction; exponential smoothing independent of the frame rate
+      this.lookAhead = Phaser.Math.Linear(this.lookAhead, p.facing * 70 + p.vx * 0.12, 1 - Math.exp(-dt / 1000 * 3));
+      const want = Phaser.Math.Clamp(p.x - w * 0.45 + this.lookAhead, this.lockMin, Math.min(this.lockMax - w, this.def.length - w));
+      if (want > this.scrollX) this.scrollX += (want - this.scrollX) * (1 - Math.exp(-dt / 1000 * 5.5));
+      // never let the hero leave the screen
+      this.scrollX = Math.max(this.scrollX, Math.min(p.x - w + 90, this.def.length - w));
       if (this.director.locked) this.scrollX = Phaser.Math.Clamp(this.scrollX, this.lockMin, Math.max(this.lockMin, this.lockMax - w));
       if (!this.director.locked) { this.arena.xMin = this.scrollX; this.arena.xMax = this.def.length; }
     }
-    this.cameras.main.setScroll(Math.round(this.scrollX), 0);
+    this.cameras.main.setScroll(this.scrollX, 0);
     if (!this.director.locked && !this.bossStarted) this.arena.xMin = this.scrollX;
 
     // boss trigger

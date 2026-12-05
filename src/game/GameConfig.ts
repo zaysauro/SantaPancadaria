@@ -3,8 +3,8 @@ export const GAME_WIDTH = 960;
 export const GAME_HEIGHT = 540;
 /** Gravity for jump height (pixels/s²) in the vertical "h" axis. */
 export const GRAVITY = 1500;
-/** Atlas frames were exported with a standing height of 180px; in-game heroes are ~122px tall. */
-export const CHAR_SCALE = 0.68;
+/** Baked 3D frames are 0.9 px/cm (Bruno stands 160px); in-game he is ~128px tall. */
+export const CHAR_SCALE = 0.8;
 /** Walkable floor band (screen y of the feet). Facades stand on FLOOR_TOP. */
 export const FLOOR_TOP = 340;
 export const FLOOR_BOTTOM = 520;

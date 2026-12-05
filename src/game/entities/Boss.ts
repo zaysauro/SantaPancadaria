@@ -173,7 +173,7 @@ export class Boss extends Fighter {
       case 'shockwave': this.pendingMove = 'shockwave'; this.startAttack(this.def.smash); break;
       case 'projectile': case 'spread': case 'sign': case 'summon': {
         this.pendingMove = m; this.setState('attack'); this.attackDef = { ...this.def.punch, duration: 620, activeFrom: 9999, activeTo: 9999, lunge: 0 }; this.attackStart = time; this.hitSet.clear(); this.firedExtra = false;
-        this.playTimed(m === 'summon' ? 'victory' : 'punch', m === 'summon' ? undefined : [1, 3], 620, 'punch'); this.vx = 0; this.vz = 0;
+        this.playTimed(m === 'summon' ? 'taunt' : 'throw', undefined, 620, 'cross'); this.vx = 0; this.vz = 0;
         break;
       }
       case 'taunt': this.setState('taunt'); this.play('victory', false, 'idle'); this.nextActionAt = time + 900; break;
@@ -202,7 +202,7 @@ export class Boss extends Fighter {
       case 'transform': break;
       case 'defeated': break;
       case 'knockdown': break;
-      case 'lying': this.vx = 0; if (this.stateTime > 650) { this.setState('getup'); this.play('crouch', false, 'idle'); this.invulnerableUntil = time + 500; } break;
+      case 'lying': this.vx = 0; if (this.stateTime > 650) { this.setState('getup'); this.playTimed('getup', undefined, 380, 'crouch'); this.invulnerableUntil = time + 500; } break;
       case 'getup': if (this.stateTime > 380) { this.setState('idle'); this.nextActionAt = time + 300; } break;
       case 'hurt': if (time >= this.hitstunUntil) { this.setState('idle'); this.nextActionAt = time + 200; } break;
       case 'attack': {
@@ -251,7 +251,7 @@ export class Boss extends Fighter {
       if (this.x < a.xMin + 40 || this.x > a.xMax - 40) this.vx = 0;
     }
     this.integrate(dt, this.state === 'approach' ? 0 : 700);
-    this.syncSprite();
+    this.syncSprite(dt);
   }
 
   destroy() { this.aura.destroy(); super.destroy(); }

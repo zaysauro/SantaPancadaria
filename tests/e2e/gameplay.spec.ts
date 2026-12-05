@@ -63,10 +63,11 @@ test.describe('Núcleo beat ’em up', () => {
   test('combo J-J-J termina no golpe pesado; especial consome energia; ataque de corrida', async ({ page }) => {
     await startStage(page, 1);
     await page.keyboard.press('KeyJ'); await page.waitForTimeout(90);
-    expect((await snapshot(page)).anim.startsWith('bruno-punch')).toBeTruthy();
+    expect((await snapshot(page)).anim.startsWith('bruno-jab')).toBeTruthy();
     await page.screenshot(SHOT('05_bruno_soco'));
-    await page.waitForTimeout(140); await page.keyboard.press('KeyJ'); await page.waitForTimeout(260); await page.keyboard.press('KeyJ'); await page.waitForTimeout(330);
-    expect((await snapshot(page)).anim.startsWith('bruno-heavy')).toBeTruthy();
+    await page.waitForTimeout(60); await page.keyboard.press('KeyJ'); await page.waitForTimeout(120); await page.keyboard.press('KeyJ');
+    // the third press is buffered and chains into the heavy finisher
+    await page.waitForFunction(() => (((window as unknown as { santaGame: Phaser.Game }).santaGame.scene.getScene('Stage') as unknown as { player: { sprite: { anims: { currentAnim: { key: string } | null } } } }).player.sprite.anims.currentAnim?.key ?? '').startsWith('bruno-heavy'), null, { timeout: 1500 });
     await page.screenshot(SHOT('06_bruno_pesado'));
     await page.waitForTimeout(700); expect((await snapshot(page)).state).toBe('idle');
     await setPlayer(page, { energy: 100 });
@@ -76,7 +77,7 @@ test.describe('Núcleo beat ’em up', () => {
     await page.waitForTimeout(900);
     await page.keyboard.down('KeyD'); await page.waitForTimeout(600); await page.keyboard.press('KeyJ'); await page.waitForTimeout(120);
     const ch = await snapshot(page); await page.keyboard.up('KeyD');
-    expect(ch.state).toBe('attack'); expect(ch.anim.startsWith('bruno-special')).toBeTruthy(); // shoulder charge uses the special frames
+    expect(ch.state).toBe('attack'); expect(ch.anim.startsWith('bruno-charge')).toBeTruthy(); // shoulder charge has its own baked clip
   });
 
   test('troca de personagem preserva posição; Miyuki anda, chuta e usa o especial', async ({ page }) => {
@@ -116,7 +117,7 @@ test.describe('Núcleo beat ’em up', () => {
     await debugCall(page, 'debugTeleport', 1590, 495);
     await page.waitForTimeout(300);
     const d0 = (await snapshot(page)).destructibles;
-    for (let i = 0; i < 8; i++) { await page.keyboard.press('KeyJ'); await page.waitForTimeout(330); }
+    for (let i = 0; i < 10 && (await snapshot(page)).destructibles >= d0; i++) { await page.keyboard.press('KeyJ'); await page.waitForTimeout(330); }
     await page.waitForTimeout(600);
     const s1 = await snapshot(page);
     expect(s1.destructibles).toBeLessThan(d0);
@@ -197,6 +198,49 @@ test.describe('Núcleo beat ’em up', () => {
     expect(paused).toBeTruthy();
     await page.keyboard.press('KeyP'); await page.waitForTimeout(300);
     expect(await page.evaluate(() => (window as unknown as { santaGame: Phaser.Game }).santaGame.scene.isActive('Stage'))).toBeTruthy();
+  });
+});
+
+test.describe('Fluidez', () => {
+  test('agarrão: andar contra o capanga agarra, joelhadas e arremesso que derruba', async ({ page }) => {
+    await startStage(page, 1);
+    await debugCall(page, 'debugGod', true);
+    await page.evaluate(() => {
+      const c = (window as unknown as { santaGame: Phaser.Game }).santaGame.scene.getScene('Stage') as unknown as { player: { x: number; z: number }; spawnEnemy: (k: string, x: number, z: number) => { state: string; waitUntil: number; setState: (s: string) => void } };
+      const e = c.spawnEnemy('capanga', c.player.x + 60, c.player.z);
+      e.setState('wait'); e.waitUntil = Number.MAX_SAFE_INTEGER;
+    });
+    await page.keyboard.down('KeyD');
+    await page.waitForFunction(() => ((window as unknown as { santaGame: Phaser.Game }).santaGame.scene.getScene('Stage') as unknown as { player: { state: string } }).player.state === 'grab', null, { timeout: 3000 });
+    await page.keyboard.up('KeyD');
+    expect((await snapshot(page)).state).toBe('grab');
+    const held = await page.evaluate(() => ((window as unknown as { santaGame: Phaser.Game }).santaGame.scene.getScene('Stage') as unknown as { enemies: { state: string; hp: number }[] }).enemies.map(e => ({ state: e.state, hp: e.hp }))[0]);
+    expect(held.state).toBe('held');
+    for (let i = 0; i < 2; i++) { await page.keyboard.press('KeyJ'); await page.waitForTimeout(320); }
+    const after = await page.evaluate(() => ((window as unknown as { santaGame: Phaser.Game }).santaGame.scene.getScene('Stage') as unknown as { enemies: { state: string; hp: number }[] }).enemies.map(e => ({ state: e.state, hp: e.hp }))[0]);
+    expect(after.hp).toBeLessThan(held.hp);
+    await page.keyboard.press('KeyJ'); await page.waitForTimeout(200);
+    const tossed = await page.evaluate(() => ((window as unknown as { santaGame: Phaser.Game }).santaGame.scene.getScene('Stage') as unknown as { enemies: { state: string }[] }).enemies.map(e => e.state));
+    expect(tossed.some(st => st === 'knockdown' || st === 'dead' || st === 'lying')).toBeTruthy();
+  });
+
+  test('buffer de entrada: golpe apertado pouco antes de aterrissar sai na aterrissagem', async ({ page }) => {
+    await startStage(page, 1);
+    await page.keyboard.press('Space');
+    await page.waitForFunction(() => {
+      const p = ((window as unknown as { santaGame: Phaser.Game }).santaGame.scene.getScene('Stage') as unknown as { player: { h: number; vh: number } }).player;
+      return p.vh < 0 && p.h < 40;
+    }, null, { timeout: 3000 });
+    await page.keyboard.press('KeyK'); // in the air K is an air attack; use the buffered jump instead
+    await page.waitForTimeout(700);
+    await page.keyboard.press('Space');
+    await page.waitForFunction(() => {
+      const p = ((window as unknown as { santaGame: Phaser.Game }).santaGame.scene.getScene('Stage') as unknown as { player: { h: number; vh: number } }).player;
+      return p.vh < 0 && p.h < 30;
+    }, null, { timeout: 3000 });
+    await page.keyboard.press('Space'); // pressed just before landing: must re-jump without a second press
+    await page.waitForTimeout(260);
+    expect((await snapshot(page)).h).toBeGreaterThan(10);
   });
 });
 

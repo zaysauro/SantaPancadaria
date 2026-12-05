@@ -1,6 +1,6 @@
 {
   "name": "santa-pancadaria",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "private": true,
   "type": "module",
   "scripts": {
@@ -8,13 +8,14 @@
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview --host 0.0.0.0",
     "test:e2e": "playwright test",
-    "art": "python3 tools/sprite_export.py && python3 tools/enemy_recolor.py && python3 tools/build_world_art.py"
+    "bake": "node tools/baker/bake.mjs && node tools/baker/bake.mjs props && python3 tools/pack_baked.py && python3 tools/pack_props.py"
   },
   "dependencies": {
     "phaser": "^3.90.0"
   },
   "devDependencies": {
     "@playwright/test": "^1.56.1",
+    "three": "^0.171.0",
     "typescript": "^5.8.3",
     "vite": "^6.3.0"
   }
