@@ -165,7 +165,7 @@ async function bake(id, only) {
 }
 
 /** Bakes street props at the in-game scale (0.72 px/cm) x SS. */
-const WEAR = { sign_exit: 0, lamp_round: 0.5, camera: 0.5, table: 0.5, chair: 0.5 };
+const WEAR = { sign_exit: 0, lamp_round: 0.5, camera: 0.5, table: 0.5, chair: 0.5, car_a: 0.45, car_b: 0.45, car_c: 0.45, moto: 0.35, bus_stop: 0.6 };
 async function bakeProps(only) {
   renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   const PX = 0.72 * SS, out = {};

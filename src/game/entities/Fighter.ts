@@ -3,7 +3,7 @@ import type { AttackDef } from '../config/CharacterStats';
 import type { HitInfo } from '../combat/DamageSystem';
 import type { Hittable } from '../combat/Hitbox';
 import type { StageScene } from '../scenes/StageScene';
-import { FLOOR_BOTTOM, FLOOR_TOP, GRAVITY } from '../GameConfig';
+import { DEPTH, FLOOR_BOTTOM, FLOOR_TOP, GRAVITY } from '../GameConfig';
 
 /** 2.5D: fighters closer to the camera (larger z) are drawn slightly bigger. */
 export function depthScale(z: number) { return 0.93 + Phaser.Math.Clamp((z - FLOOR_TOP) / (FLOOR_BOTTOM - FLOOR_TOP), 0, 1) * 0.13; }
@@ -41,6 +41,8 @@ export abstract class Fighter implements Hittable {
   baseScale: number;
   /** Squash & stretch: >0 squashes (wide/short), <0 stretches; decays every frame. */
   squash = 0;
+  /** Reflection on wet floors (stage atmosphere decides). */
+  protected refl: Phaser.GameObjects.Sprite;
   /** Impact jitter (px) applied while frozen by hitstop. */
   shakeUntil = 0;
 
@@ -53,6 +55,7 @@ export abstract class Fighter implements Hittable {
     this.baseScale = scale;
     this.sprite = scene.add.sprite(x, z, texture, `${framePrefix}/idle/0`).setScale(scale);
     this.lit = scene.add.sprite(x, z, texture, `${framePrefix}/idle/0`).setScale(scale).setBlendMode(Phaser.BlendModes.ADD).setAlpha(0);
+    this.refl = scene.add.sprite(x, z, texture, `${framePrefix}/idle/0`).setFlipY(true).setAlpha(0).setVisible(false);
   }
 
   // ---- Hittable
@@ -126,6 +129,12 @@ export abstract class Fighter implements Hittable {
       this.lit.setTexture(this.sprite.texture.key, this.sprite.frame.name).setPosition(this.sprite.x, this.sprite.y).setScale(this.sprite.scaleX, this.sprite.scaleY)
         .setFlipX(this.sprite.flipX).setDepth(this.sprite.depth + 0.01).setTint(l.color).setAlpha(l.alpha * this.sprite.alpha).setVisible(true);
     } else this.lit.setVisible(false);
+    if (atm?.wet && this.sprite.visible && this.h < 120) {
+      const sp = this.sprite;
+      this.refl.setTexture(sp.texture.key, sp.frame.name).setOrigin(sp.originX, 1 - sp.originY)
+        .setPosition(sp.x, this.z + this.h + 1).setScale(sp.scaleX, sp.scaleY * 0.55).setFlipX(sp.flipX)
+        .setDepth(DEPTH.floorDecor + 0.6).setTint(atm.propTint).setAlpha(0.18 * sp.alpha * (1 - this.h / 120)).setVisible(true);
+    } else this.refl.setVisible(false);
     const s = Phaser.Math.Clamp(1 - this.h / 260, 0.45, 1);
     this.shadow.setPosition(this.x, this.z + 2).setScale((this.bodyW / 40) * s * ds, 0.9 * s * ds).setAlpha(0.55 * s).setDepth(this.z - 0.9);
   }
@@ -157,6 +166,7 @@ export abstract class Fighter implements Hittable {
     this.flashTween?.stop();
     this.sprite.destroy();
     this.lit.destroy();
+    this.refl.destroy();
     this.shadow.destroy();
   }
 }

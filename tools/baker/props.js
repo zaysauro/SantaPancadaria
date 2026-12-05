@@ -55,8 +55,38 @@ function hazardTex() {
 const tex = (map, rough = 0.7) => new THREE.MeshStandardMaterial({ map, roughness: rough });
 
 function wheel(parent, x, z, r = 30, w = 20) {
-  mesh(cyl(r, r, w, 28), mat('#141416', 'leather', { rough: 0.8 }), parent, [x, r, z], [1, 1, 1], [Math.PI / 2, 0, 0]);
-  mesh(cyl(r * 0.55, r * 0.55, w + 1, 18), metal('#b8bcc4', 0.3), parent, [x, r, z], [1, 1, 1], [Math.PI / 2, 0, 0]);
+  const s = Math.sign(z) || 1, R = [Math.PI / 2, 0, 0];
+  mesh(cyl(r, r, w, 28), mat('#141416', 'leather', { rough: 0.8 }), parent, [x, r, z], [1, 1, 1], R);
+  mesh(new THREE.TorusGeometry(r * 0.86, r * 0.1, 8, 28), mat('#2a2a2e', 'leather', { rough: 0.6 }), parent, [x, r, z + s * w / 2], [1, 1, 1], [0, 0, 0]);   // sidewall bead
+  mesh(cyl(r * 0.6, r * 0.6, w + 1, 22), metal('#3a3c42', 0.4), parent, [x, r, z], [1, 1, 1], R);                // dark rim
+  mesh(cyl(r * 0.5, r * 0.56, 3, 22), metal('#d8dce4', 0.22), parent, [x, r, z + s * (w / 2 + 1)], [1, 1, 1], R); // chrome hubcap
+  mesh(cyl(r * 0.16, r * 0.16, 4, 12), metal('#7a7e88', 0.3), parent, [x, r, z + s * (w / 2 + 2.5)], [1, 1, 1], R);
+}
+/** Dark wheel well painted on the body side behind a wheel. */
+function arch(parent, x, side, r) {
+  mesh(cyl(r * 1.16, r * 1.16, 2, 28, 1, false, 0, Math.PI), mat('#0c0c10', 'leather', { rough: 0.9 }), parent, [x, r, side], [1, 1, 1], [Math.PI / 2, Math.PI / 2, 0]);
+}
+/** Glass with a sky reflection: dark at the bottom, a light diagonal streak. */
+let glassMap = null;
+function glassTex() {
+  if (glassMap) return glassMap;
+  const c = document.createElement('canvas'); c.width = c.height = 256; const g = c.getContext('2d');
+  const gr = g.createLinearGradient(0, 0, 0, 256); gr.addColorStop(0, '#6a86a8'); gr.addColorStop(0.45, '#26364c'); gr.addColorStop(1, '#0e141c');
+  g.fillStyle = gr; g.fillRect(0, 0, 256, 256);
+  g.fillStyle = 'rgba(220,235,255,0.35)';
+  for (const [x, w] of [[40, 34], [96, 12], [170, 26]]) { g.beginPath(); g.moveTo(x, 0); g.lineTo(x + w, 0); g.lineTo(x + w - 90, 256); g.lineTo(x - 90, 256); g.fill(); }
+  glassMap = new THREE.CanvasTexture(c); glassMap.colorSpace = THREE.SRGBColorSpace;
+  glassMap.wrapS = glassMap.wrapT = THREE.RepeatWrapping; glassMap.repeat.set(1 / 260, 1 / 70); glassMap.offset.set(0.5, -1.25);
+  return glassMap;
+}
+/** Door seams, handle and side mirror on both flanks. */
+function doors(parent, xs, y0, y1, side, handleX, mirrorX, mirrorY) {
+  const seam = mat('#0e0e12', 'leather');
+  for (const s of [-1, 1]) {
+    for (const x of xs) mesh(box(1.6, y1 - y0, 1.5), seam, parent, [x, (y0 + y1) / 2, s * side]);
+    mesh(rbox(14, 3, 2, 1), metal('#d8dce4', 0.25), parent, [handleX, y1 - 14, s * (side + 0.8)]);
+    mesh(rbox(10, 7, 6, 2), metal('#d8dce4', 0.25), parent, [mirrorX, mirrorY, s * (side + 5)]);
+  }
 }
 
 // Classic street cars (generic shapes, no badges), each built from its side
@@ -73,7 +103,7 @@ function profileBody(pts, depth, material, parent, { spline = false, bevel = 7 }
   g.computeVertexNormals();
   return mesh(g, material, parent);
 }
-const carGlass = () => mat('#1a2430', 'leather', { rough: 0.08, metal: 0.6 });
+const carGlass = () => new THREE.MeshStandardMaterial({ map: glassTex(), roughness: 0.15, metalness: 0.1, emissive: new THREE.Color('#0a1420'), emissiveIntensity: 0.4 });
 const chromeM = () => metal('#d8dce4', 0.25);
 
 function beetle(color) {
@@ -94,6 +124,7 @@ function beetle(color) {
   }
   for (const x of [-212, 212]) mesh(rbox(8, 9, 150, 4), chromeM(), o, [x, 40, 0]);  // bumpers
   for (let i = 0; i < 5; i++) mesh(box(3, 3, 46), mat('#1e1e20', 'leather'), o, [-200, 72 + i * 6, 0]);   // engine-lid vents
+  doors(o, [-58, 52], 46, 128, 62, 34, 66, 112);
   return o;
 }
 
@@ -116,7 +147,8 @@ function muscle(color, stripe = '#141416') {
   }
   mesh(rbox(22, 6, 176, 3), body, o, [-228, 96, 0]);                                 // ducktail spoiler
   for (const x of [-250, 250]) mesh(rbox(8, 10, 176, 4), chromeM(), o, [x, 36, 0]);
-  for (const x of [-150, 152]) for (const z of [-1, 1]) wheel(o, x, z * 80, 34, 26);
+  for (const x of [-150, 152]) for (const z of [-1, 1]) { arch(o, x, z * 91.5, 34); wheel(o, x, z * 80, 34, 26); }
+  doors(o, [-70, 40], 44, 92, 91, 22, 52, 98);
   return o;
 }
 
@@ -134,8 +166,35 @@ function sedan(color, roof = '#e8e2d0') {
   }
   mesh(rbox(6, 26, 120, 3), mat('#18181a', 'leather'), o, [252, 60, 0]);
   for (const x of [-256, 256]) mesh(rbox(8, 10, 178, 4), chromeM(), o, [x, 40, 0]);
-  for (const x of [-152, 152]) for (const z of [-1, 1]) wheel(o, x, z * 78, 32, 22);
+  for (const x of [-152, 152]) for (const z of [-1, 1]) { arch(o, x, z * 88.5, 32); wheel(o, x, z * 78, 32, 22); }
+  doors(o, [-112, -40, 66], 44, 88, 88.5, -60, 60, 96);
   return o;
+}
+
+/** Vending machine header: red with a white wave, no lettering. */
+function headerTex() {
+  const c = document.createElement('canvas'); c.width = 192; c.height = 40; const g = c.getContext('2d');
+  const gr = g.createLinearGradient(0, 0, 0, 40); gr.addColorStop(0, '#ff5a4a'); gr.addColorStop(1, '#b0141e');
+  g.fillStyle = gr; g.fillRect(0, 0, 192, 40);
+  g.strokeStyle = '#ffffff'; g.lineWidth = 5; g.beginPath();
+  for (let x = 0; x <= 192; x += 4) g.lineTo(x, 22 + Math.sin(x / 192 * Math.PI * 2) * 8);
+  g.stroke();
+  g.fillStyle = 'rgba(255,255,255,0.35)'; g.fillRect(0, 2, 192, 3);
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
+}
+
+/** Lit bus-stop poster: a neon sunset over a skyline, no lettering. */
+function posterTex() {
+  const c = document.createElement('canvas'); c.width = 128; c.height = 192; const g = c.getContext('2d');
+  const gr = g.createLinearGradient(0, 0, 0, 192); gr.addColorStop(0, '#1a1048'); gr.addColorStop(0.55, '#c8307a'); gr.addColorStop(1, '#ff9a3c');
+  g.fillStyle = gr; g.fillRect(0, 0, 128, 192);
+  g.fillStyle = '#ffd86a'; g.beginPath(); g.arc(64, 112, 34, Math.PI, 0); g.fill();
+  g.fillStyle = '#1a1048'; for (let y = 96; y < 112; y += 5) g.fillRect(28, y, 72, 2);
+  g.fillStyle = '#120a2a';
+  for (const [x, w, h] of [[0, 18, 50], [16, 14, 70], [30, 20, 40], [52, 12, 84], [66, 22, 56], [90, 16, 76], [108, 20, 46]]) g.fillRect(x, 192 - h, w, h);
+  g.fillStyle = '#ffe08a'; for (let i = 0; i < 40; i++) g.fillRect((i * 37) % 124 + 2, 192 - ((i * 53) % 60) - 6, 2, 2);
+  g.strokeStyle = '#ff5ac0'; g.lineWidth = 3; g.strokeRect(4, 4, 120, 184);
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
 }
 
 /** Pictogram canvas: no lettering, just shapes (exit arrow and running figure). */
@@ -220,7 +279,8 @@ export const PROPS = {
     mesh(box(64, 122, 1), glass('#cfe6ff', 0.12), o, [-10, 112, 45]);
     mesh(box(16, 50, 2), mat('#1a1a1e', 'leather'), o, [34, 120, 39.5]);
     mesh(box(70, 16, 3), mat('#111', 'leather'), o, [-10, 24, 39.5]);
-    mesh(box(96, 20, 2), glow('#ffffff', 1.4), o, [0, 178, 39.5]);
+    const ht = headerTex();
+    mesh(box(96, 20, 2), new THREE.MeshStandardMaterial({ map: ht, emissiveMap: ht, emissive: new THREE.Color('#ffffff'), emissiveIntensity: 0.8 }), o, [0, 176, 39.5]);
     return o;
   },
   newsbox: () => {
@@ -350,7 +410,9 @@ export const PROPS = {
     for (const x of [-140, 140]) mesh(box(8, 220, 8), m, o, [x, 110, -40]);
     mesh(rbox(310, 8, 110, 3), m, o, [0, 224, -10]);
     mesh(box(280, 170, 2), glass('#8ab8d8', 0.3), o, [0, 120, -44]);
-    mesh(box(110, 160, 6), glow('#7fb4e8', 0.9), o, [-90, 118, -40]);                // blank lit ad panel
+    const pt = posterTex();
+    mesh(box(110, 160, 6), new THREE.MeshStandardMaterial({ map: pt, emissiveMap: pt, emissive: new THREE.Color('#ffffff'), emissiveIntensity: 0.75, roughness: 0.4 }), o, [-90, 118, -40]);   // lit poster (no lettering)
+    mesh(box(116, 6, 8), m, o, [-90, 200, -40]); mesh(box(116, 6, 8), m, o, [-90, 36, -40]);
     mesh(rbox(160, 6, 36, 2), mat('#9a6a3c', 'canvas'), o, [40, 48, -26]);
     for (const x of [-30, 110]) mesh(box(5, 46, 5), m, o, [x, 24, -26]);
     return o;
@@ -433,15 +495,31 @@ export const PROPS = {
     return o;
   },
   moto: () => {
-    const o = new THREE.Object3D(); const red = mat('#d02838', 'leather', { rough: 0.25, metal: 0.4 }), d = metal('#1c1c20', 0.4);
-    for (const x of [-72, 74]) { mesh(new THREE.TorusGeometry(28, 8, 12, 28), mat('#121214', 'leather', { rough: 0.8 }), o, [x, 36, 0]); mesh(cyl(16, 16, 6, 18), metal('#b8bcc4', 0.25), o, [x, 36, 0], [1, 1, 1], [Math.PI / 2, 0, 0]); }
-    mesh(rbox(70, 30, 34, 12), red, o, [10, 84, 0]);
-    mesh(rbox(66, 12, 28, 6), mat('#141414', 'leather', { rough: 0.4 }), o, [-36, 86, 0]);
-    mesh(rbox(70, 36, 26, 8), d, o, [0, 56, 0]);
-    mesh(cyl(3, 3, 70, 10), metal('#c8ccd4', 0.2), o, [60, 66, 0], [1, 1, 1], [0, 0, D(-28)]);
-    mesh(cyl(2.5, 2.5, 60, 10), d, o, [52, 104, 0], [1, 1, 1], [Math.PI / 2, 0, 0]);
-    mesh(sphere(9, 14, 10), glow('#fff2c0', 2.2), o, [66, 96, 0], [0.6, 1, 1]);
-    mesh(cyl(5, 6, 60, 12), metal('#c8ccd4', 0.2), o, [-40, 40, 14], [1, 1, 1], [0, 0, D(80)]);
+    // café-racer style: spoked wheels, teardrop tank, finned engine, chrome pipes
+    const o = new THREE.Object3D();
+    const red = mat('#c8202e', 'leather', { rough: 0.22, metal: 0.4 }), d = metal('#1c1c20', 0.4), chrome = metal('#d8dce4', 0.2), tyre = mat('#121214', 'leather', { rough: 0.85 });
+    for (const x of [-74, 76]) {
+      mesh(new THREE.TorusGeometry(28, 7, 12, 32), tyre, o, [x, 36, 0]);
+      mesh(new THREE.TorusGeometry(21, 1.6, 6, 32), chrome, o, [x, 36, 0]);
+      for (let i = 0; i < 12; i++) mesh(cyl(0.6, 0.6, 40, 4), chrome, o, [x, 36, 0], [1, 1, 1], [0, 0, (i / 12) * Math.PI]);
+      mesh(cyl(6, 6, 12, 14), metal('#8a8e96', 0.3), o, [x, 36, 0], [1, 1, 1], [Math.PI / 2, 0, 0]);
+      mesh(new THREE.TorusGeometry(33, 2.5, 6, 20, Math.PI * 0.55), red, o, [x, 38, 0], [1, 1, 1], [0, 0, x > 0 ? D(10) : D(70)]);   // fenders
+    }
+    mesh(sphere(24, 24, 16), red, o, [14, 94, 0], [1.3, 0.5, 0.58]);                       // teardrop tank
+    mesh(rbox(26, 3, 3, 1), chrome, o, [16, 100, 18]); mesh(rbox(26, 3, 3, 1), chrome, o, [16, 100, -18]);
+    mesh(rbox(64, 10, 26, 5), mat('#1a1414', 'leather', { rough: 0.5 }), o, [-36, 90, 0], [1, 1, 1], [0, 0, D(-4)]);   // seat
+    mesh(rbox(20, 18, 24, 6), red, o, [-68, 92, 0]);                                           // seat cowl
+    mesh(rbox(36, 30, 24, 4), d, o, [4, 54, 0]);                                               // crankcase
+    for (let i = 0; i < 6; i++) mesh(rbox(30, 2.5, 30, 1), metal('#4a4c52', 0.35), o, [6, 70 + i * 4, 0], [1, 1, 1], [0, 0, D(-14)]);   // cylinder fins
+    mesh(cyl(4, 4, 92, 12), chrome, o, [-34, 34, 16], [1, 1, 1], [0, 0, D(84)]);              // exhaust
+    mesh(cyl(6, 5, 34, 12), chrome, o, [-84, 38, 16], [1, 1, 1], [0, 0, D(84)]);
+    for (const z of [-8, 8]) mesh(cyl(2.6, 2.6, 78, 10), chrome, o, [64, 70, z], [1, 1, 1], [0, 0, D(-24)]);   // fork
+    mesh(cyl(2.4, 2.4, 62, 10), d, o, [52, 112, 0], [1, 1, 1], [Math.PI / 2, 0, 0]);          // clip-on bars
+    mesh(cyl(11, 11, 10, 20), chrome, o, [74, 102, 0], [1, 1, 1], [0, 0, Math.PI / 2]);
+    mesh(cyl(9, 9, 2, 20), glow('#fff2c0', 2.2), o, [80, 102, 0], [1, 1, 1], [0, 0, Math.PI / 2]);
+    mesh(rbox(5, 6, 10, 2), glow('#ff2a2a', 1.6), o, [-80, 96, 0]);
+    mesh(rbox(70, 4, 6, 2), d, o, [-20, 44, 0], [1, 1, 1], [0, 0, D(10)]);                    // frame rail
+    mesh(cyl(1.6, 1.6, 40, 6), metal('#888'), o, [-20, 18, -10], [1, 1, 1], [0, 0, D(30)]);  // kick-stand
     return o;
   },
 };

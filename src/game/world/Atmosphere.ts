@@ -21,6 +21,10 @@ export type Theme = keyof typeof THEME;
 export class Atmosphere {
   lights: StageLight[] = [];
   readonly ambient: number;
+  /** Wet, glossy floor: props and fighters get a mirror reflection. */
+  readonly wet: boolean;
+  /** Multiply tint that puts props under the stage's light. */
+  readonly propTint: number;
   private refl: Phaser.GameObjects.TileSprite | null = null;
   private fg: Phaser.GameObjects.TileSprite | null = null;
   private shade: Phaser.GameObjects.Image;
@@ -30,6 +34,10 @@ export class Atmosphere {
   constructor(private scene: Phaser.Scene, private theme: Theme, midH: number) {
     const cfg = THEME[theme];
     this.ambient = cfg.ambient;
+    this.wet = cfg.reflect >= 0.3;
+    const a = Phaser.Display.Color.IntegerToColor(cfg.ambient);
+    const mix = (c: number) => Math.round(255 * 0.7 + c * 0.2);   // a little darker: night scene, lit by the stage's neon
+    this.propTint = Phaser.Display.Color.GetColor(mix(a.red), mix(a.green), mix(a.blue));
     const W = scene.scale.width;
     // reflection of the facades on the wet street
     const reflKey = `${theme}_refl`;
@@ -188,11 +196,16 @@ export class Atmosphere {
       solid(1500, 150, 120, 80, '#4a3020'); disc(1560, 148, 70, 18, '#5a3a24');
       g.fillStyle = '#1a1210'; g.beginPath(); g.ellipse(1560, 148, 16, 5, 0, 0, Math.PI * 2); g.fill();
     } else if (theme === 'metro') {
+      // tiled pillars like the ones along the platform, closer and in shadow
       for (const x of [300, 1200]) {
-        solid(x, 0, 62, H, '#3a4656');
-        g.fillStyle = 'rgba(0,0,0,0.3)';
-        for (let y = 8; y < H; y += 14) g.fillRect(x, y, 60, 1);
-        solid(x, 120, 62, 10, '#2a64c8'); solid(x - 8, 0, 78, 16, '#2a303a');
+        solid(x, 0, 62, H, '#8a94a4');
+        g.fillStyle = 'rgba(20,24,40,0.45)';
+        for (let y = 8, r = 0; y < H; y += 12, r++) {
+          g.fillRect(x, y, 60, 1);
+          for (let gx = x + (r % 2 ? 10 : 0); gx < x + 60; gx += 20) g.fillRect(gx, y - 11, 1, 11);
+        }
+        solid(x, 120, 62, 9, '#2a64c8'); solid(x, 150, 62, 5, '#2a64c8');
+        solid(x - 6, 210, 74, 20, '#3a404c');
       }
     } else if (theme === 'entretenimento') {
       // velvet-rope stanchions and a club sign pole

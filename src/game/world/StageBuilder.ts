@@ -25,6 +25,8 @@ export class StageBuilder {
   private mid!: Phaser.GameObjects.TileSprite;
   private floor!: Phaser.GameObjects.TileSprite;
   private front: Phaser.GameObjects.TileSprite | null = null;
+  /** Static street dressing, hidden while outside the camera (Phaser draws off-screen images too). */
+  private decor: Phaser.GameObjects.Image[] = [];
   private haze: Phaser.GameObjects.Rectangle | null = null;
   private rain: Phaser.GameObjects.Particles.ParticleEmitter | null = null;
   private steamSpots: number[] = [];
@@ -70,15 +72,22 @@ export class StageBuilder {
       if (!p.frame) continue;
       if (p.wall) {
         const img = s.add.image(p.x, p.y ?? 300, 'props', p.frame).setDepth(DEPTH.wallDecor).setAlpha(p.alpha ?? 0.95);
+        this.decor.push(img);
         if (p.scale) img.setScale(p.scale);
         continue;
       }
       const z = p.z ?? 430;
-      const img = s.add.image(p.x, z + 2, 'props', p.frame).setOrigin(0.5, 1).setDepth(z);
+      const img = s.add.image(p.x, z + 2, 'props', p.frame).setOrigin(0.5, 1).setDepth(z).setTint(this.atmos.propTint);
+      this.decor.push(img);
       if (p.scale) img.setScale(p.scale);
       if (p.flip) img.setFlipX(true);
+      if (this.atmos.wet && p.frame !== 'sign_exit') {
+        // mirror image on the wet street, squashed and faint
+        this.decor.push(s.add.image(p.x, z + 2, 'props', p.frame).setOrigin(0.5, 0).setFlipY(true).setFlipX(!!p.flip)
+          .setScale(p.scale ?? 1, (p.scale ?? 1) * 0.55).setAlpha(0.16).setTint(this.atmos.propTint).setDepth(DEPTH.floorDecor + 0.5));
+      }
       const shadowW = Math.min(2.6, img.displayWidth / 44);
-      s.add.image(p.x, z + 3, 'items', 'shadow').setScale(shadowW, 0.7).setAlpha(0.4).setDepth(z - 0.8);
+      this.decor.push(s.add.image(p.x, z + 3, 'items', 'shadow').setScale(shadowW, 0.7).setAlpha(0.4).setDepth(z - 0.8));
       if (p.frame === 'lamp_post' || p.frame === 'lamp_round') {
         const col = p.frame === 'lamp_post' ? 0xffe6a0 : 0xff9ad8;
         const ox = p.frame === 'lamp_post' ? 32 : 0;
@@ -100,6 +109,7 @@ export class StageBuilder {
       if (this.def.theme === 'metro' || this.def.theme === 'complexo') continue;
       const z = Phaser.Math.Between(FLOOR_TOP + 40, FLOOR_TOP + 160);
       const pd = s.add.image(x, z, 'props', 'puddle').setDepth(DEPTH.floorDecor).setAlpha(0.6).setScale(1 + Math.random() * 0.6, 1);
+      this.decor.push(pd);
       s.tweens.add({ targets: pd, alpha: 0.35, duration: 1300 + Math.random() * 600, yoyo: true, repeat: -1 });
     }
   }
@@ -173,6 +183,8 @@ export class StageBuilder {
     this.far.tilePositionX = cam.scrollX * 0.25;
     this.mid.tilePositionX = cam.scrollX;
     this.floor.tilePositionX = cam.scrollX;
+    const l = cam.scrollX - 60, r = cam.scrollX + cam.width + 60;
+    for (const d of this.decor) { const hw = d.displayWidth / 2; d.setVisible(d.x + hw > l && d.x - hw < r); }
     if (this.front) this.front.tilePositionX = cam.scrollX * 1.15;
     this.atmos.update(cam.scrollX);
   }

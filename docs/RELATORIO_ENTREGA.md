@@ -167,3 +167,10 @@ Pedido: tirar as logos genéricas com texto nas placas, trocar os carros por mod
 - **Miyuki sem "calça":** as manchas escuras atrás da coxa nos chutes eram fundo; foram removidas. Os quadros de soco com jeans recebem as pernas de short com sobreposição (sem vão na cintura). Buracos na camiseta/tênis (vitória, golpe sofrido) são repintados; o tênis direito apagado da pose de vitória é copiado do esquerdo; o quadro de dano muito danificado (`hit/2`) saiu de uso.
 - **Inimigos:** herdam os quadros limpos; calças claras sem manchas de jeans.
 
+## 14. v0.7.2 — cena mais integrada (05/12/2026)
+
+- **Luz e reflexo:** `Atmosphere.propTint` (70% neutro + 20% da cor ambiente) aplicado aos objetos; `Atmosphere.wet` liga reflexos espelhados (achatados, 16–18% de opacidade) de objetos e lutadores no centro, metrô e entretenimento.
+- **Objetos:** carros com calotas, caixas de roda, frisos, maçanetas, retrovisores e vidro com reflexo; moto refeita; cartaz luminoso no ponto de ônibus; letreiro da máquina de venda. Todos sem texto.
+- **Metrô:** via em primeiro plano repintada (`tools/paint_metro_front.py`) e pilastras do primeiro plano com azulejos.
+- **Desempenho:** objetos, reflexos, sombras, poças e decoração de parede fora da câmera ficam invisíveis (o Phaser desenha imagens fora da tela); com os reflexos o jogo mantém o mesmo FPS de antes (~54 no Chromium com renderização por software dos testes).
+
