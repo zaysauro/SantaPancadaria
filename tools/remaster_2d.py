@@ -34,7 +34,7 @@ SRC = ROOT / 'art' / 'sprites_2d_src'
 HEROES = {'bruno', 'miyuki'}
 BASE = {'bruno': 'bruno', 'miyuki': 'miyuki', 'capanga': 'bruno', 'armado': 'bruno', 'ligeira': 'miyuki',
         'brutamontes': 'bruno', 'atirador': 'bruno', 'elite': 'bruno', 'domneon': 'bruno', 'ferrugem': 'bruno',
-        'faisca': 'miyuki', 'mcblitz': 'bruno', 'comandante': 'bruno'}
+        'faisca': 'miyuki', 'mcblitz': 'bruno', 'comandante': 'miyuki'}
 # on-screen size of each roster member (what the game used to apply at runtime)
 SCALE = {'bruno': 0.68, 'miyuki': 0.68, 'capanga': 0.68, 'armado': 0.68, 'ligeira': 0.68, 'brutamontes': 0.86,
          'atirador': 0.68, 'elite': 0.92, 'domneon': 1.02, 'ferrugem': 1.18, 'faisca': 0.98, 'mcblitz': 1.0,
@@ -247,8 +247,10 @@ def regions(a, base):
         lab[_hue(h, 338, 16) & (sat > 0.3) & (v > 0.1)] = 1                         # hoodie
         lab[_hue(h, 195, 255) & (sat > 0.16) & (v < 0.8)] = 2                       # jeans
         lab[_hue(h, 12, 42) & (sat > 0.22) & (v > 0.45)] = 3                        # skin
+        lab[_hue(h, 345, 12) & (sat > 0.2) & (sat < 0.56) & (v > 0.5)] = 3          # reddish skin (not the saturated hoodie)
         lab[(v < 0.26) & (top < H * 0.2) & (lab != 3)] = 4                          # cap
-        lab[(lab == 0) & (top > H * 0.45) & (top < H * 0.93) & (v < 0.5) & (sat < 0.5)] = 2   # shadowed denim
+        lab[(top > H * 0.9) & (sat < 0.22) & (v > 0.5)] = 6                         # sneakers
+        lab[(lab == 0) & (top > H * 0.45) & (top < H * 0.93) & ~(_hue(h, 12, 42) & (sat > 0.22) & (v > 0.45))] = 2   # shadowed / torn denim
     else:
         lab[(sat < 0.18) & (v > 0.6)] = 1                                           # tee (and sneakers)
         lab[_hue(h, 200, 250) & (sat > 0.25) & (v < 0.75)] = 2                      # shorts
@@ -268,18 +270,22 @@ def regions(a, base):
 def _rgb(hexs): return np.array([int(hexs[i:i + 2], 16) for i in (1, 3, 5)], np.float32)
 
 
-SWAPS = {   # region -> target colour (1 top, 2 legs, 3 skin, 4 cap, 5 hair)
-    'capanga': {1: '#5e7a2e', 2: '#5a4630', 3: '#b07850', 4: '#4a4038'},
-    'armado': {1: '#1f7a7a', 2: '#38383e', 3: '#b07a58', 4: '#8c8c96'},
-    'brutamontes': {1: '#2a3458', 2: '#3c5a9a', 3: '#8a5434', 4: '#e07a20'},
-    'atirador': {1: '#c8a030', 2: '#6a6e74', 3: '#d0a070', 4: '#b02434'},
-    'elite': {1: '#5a2470', 2: '#222226', 3: '#8a5030', 4: '#e0b040'},
-    'domneon': {1: '#3a2350', 2: '#dcdce4', 3: '#e0b090', 4: '#e0b040'},
-    'ferrugem': {1: '#c0581c', 2: '#9a9aa0', 3: '#a06a44', 4: '#202022'},
-    'mcblitz': {1: '#efd98a', 2: '#6a2aa0', 3: '#c08a60', 4: '#f4f4f8'},
-    'comandante': {1: '#2e2628', 2: '#a01c24', 3: '#d0a888', 4: '#c02030'},
-    'ligeira': {1: '#8a3cc0', 2: '#2a2a2e', 5: '#c0502a'},
-    'faisca': {1: '#f0d020', 2: '#1c1c22', 5: '#2aa0ff'},
+# The villains are the "Ordem dos Iluminados" of the original concept
+# (docs/MOD_ARCADE.md): fictional manipulative leaders and their followers.
+# region -> colour: 1 top, 2 legs/skirt, 3 skin, 4 cap (becomes hair), 5 hair, 6 shoes
+# 'tie'/'shirt': a shirt collar and tie painted on the chest (suits)
+SWAPS = {
+    'capanga':     {1: '#23232a', 2: '#1e1e24', 3: '#b07850', 4: '#2a1a12', 6: '#16161a', 'tie': '#a01c24', 'shirt': '#ececec'},   # Obreiro
+    'armado':      {1: '#eeeeea', 2: '#1c1c22', 3: '#e0b090', 4: '#c8a050', 6: '#16161a', 'tie': '#16161c'},                     # Missionário
+    'brutamontes': {1: '#4a4f5a', 2: '#3a3e48', 3: '#8a5434', 4: '#8a5434', 6: '#16161a', 'tie': '#6a1430', 'shirt': '#e8e8e8'},   # Diácono
+    'atirador':    {1: '#e8e4d8', 2: '#dcd8c8', 3: '#d0a070', 4: '#2a1a12', 6: '#5a3a20'},                                       # Fanático (túnica)
+    'elite':       {1: '#4a1f6e', 2: '#1c1c20', 3: '#8a5030', 4: '#111114', 6: '#111114', 'tie': '#e0b040', 'shirt': '#141414'},   # Capitão da Ordem
+    'domneon':     {1: '#e0258c', 2: '#f0f0f0', 3: '#e0b090', 4: '#111114', 6: '#f0f0f0', 'tie': '#ffd84a', 'shirt': '#141414'},   # Pastor Neon
+    'ferrugem':    {1: '#d4a83a', 2: '#f4f0e4', 3: '#a06a44', 4: '#3a2a1a', 6: '#b89030', 'tie': '#5a1a8a', 'shirt': '#ffffff'},   # Bispo Ostentação
+    'mcblitz':     {1: '#7a1a1a', 2: '#621616', 3: '#c08a60', 4: '#dcdcdc', 6: '#3a2a1a'},                                       # Profeta do Apocalipse (túnica)
+    'ligeira':     {1: '#f4f2ec', 2: '#2a3050', 5: '#5a3a22'},                                                                   # Missionária
+    'faisca':      {1: '#2a1a3a', 2: '#5a1a2a', 5: '#f0e6c0'},                                                                   # Apóstola do Caos
+    'comandante':  {1: '#b0102a', 2: '#2a1040', 5: '#2a160e'},                                                                   # Pastora Naira
 }
 
 
@@ -287,14 +293,73 @@ def swap(a, lab, cid):
     out = a.copy()
     lum = a[..., :3] @ np.array([0.3, 0.55, 0.15], np.float32)
     for reg, col in SWAPS[cid].items():
+        if not isinstance(reg, int): continue
         m = lab == reg
         if not m.any(): continue
         ref = np.median(lum[m]) + 1
         k = (lum[m] / ref)[:, None]
         tgt = _rgb(col)
+        if tgt.mean() > 170: k = 1 - (1 - k) * 0.55        # light cloth: softer shadows (denim shading would read as stains)
         rgb = tgt * np.minimum(k, 1) + (255 - tgt) * np.clip(k - 1, 0, 1) * 0.6   # shade down, highlight toward white
         out[m, :3] = np.clip(rgb * 0.88 + a[m, :3] * 0.12 * (tgt.mean() / 128), 0, 255)
+    if 4 in SWAPS[cid]:
+        uncap(out, lab, lum, _rgb(SWAPS[cid][3]))
+    if 'tie' in SWAPS[cid]:
+        paint_tie(out, lab, lum, _rgb(SWAPS[cid]['tie']), _rgb(SWAPS[cid].get('shirt', SWAPS[cid][1])))
     return out
+
+
+def uncap(out, lab, lum, skin_col):
+    """The heroes' cap becomes hair: the brim (the part reaching past the face)
+    turns into forehead skin, so the dome reads as a haircut, not a cap."""
+    H, W = lab.shape
+    if W > H * 1.25: return
+    face = lab == 3; face[int(H * 0.3):] = False
+    cap = lab == 4
+    if face.sum() < 30 or not cap.any(): return
+    ys, xs = np.nonzero(face)
+    fx = np.percentile(xs, 92)                        # front edge of the face (fighters face right)
+    cy = np.nonzero(cap)[0]
+    brim_top = np.percentile(cy, 45)
+    sk = lum[face]; ref = np.median(sk) + 1
+    fmax = np.percentile(xs, 99)
+    for y, x in zip(*np.nonzero(cap)):
+        if x > fmax + 1 and y > brim_top - 3:
+            out[y, x, 3] = 0                                 # brim sticking out past the face: cut away
+        elif x > fx - 6 and y > brim_top:
+            k = min(1.2, lum[y, x] / ref + 0.55)        # brim shadow -> lit forehead
+            out[y, x, :3] = np.clip(skin_col * min(k, 1) + (255 - skin_col) * max(0, k - 1) * 0.4, 0, 255)
+
+
+def paint_tie(out, lab, lum, tie, shirt):
+    """Shirt collar and necktie under the chin, on the jacket only, shaded
+    with the jacket's own light so it follows the pose."""
+    H, W = lab.shape
+    if W > H * 0.72: return                                      # only upright poses show a clear chest
+    skin = lab == 3
+    head = skin.copy(); head[int(H * 0.32):] = False
+    ys, xs = np.nonzero(head)
+    if len(ys) < 30: return
+    chin = int(np.percentile(ys, 97))
+    low = ys > chin - 8
+    cx = float(np.median(xs[low]))
+    jacket = lab == 1
+    L = int(H * 0.2)
+    ref = np.median(lum[jacket]) + 1 if jacket.any() else 128
+    for dy in range(0, L):
+        y = chin + 1 + dy
+        if y >= H: break
+        if dy < 5:   # collar: a V of shirt opening downward
+            half = 7 - dy
+            cols, col = range(int(cx - half), int(cx + half) + 1), shirt
+        else:        # tie: knot, then widening blade with a pointed tip
+            t = (dy - 5) / max(1, L - 5)
+            half = 1.5 + 2.6 * t if t < 0.85 else (1.5 + 2.6 * 0.85) * (1 - t) / 0.15
+            cols, col = range(int(round(cx - half + t * 2)), int(round(cx + half + t * 2)) + 1), tie
+        for x in cols:
+            if 0 <= x < W and (jacket[y, x] or (dy < 5 and skin[y, x])):
+                k = min(1.25, lum[y, x] / ref)
+                out[y, x, :3] = np.clip(col * min(k, 1) + (255 - col) * max(0, k - 1) * 0.5, 0, 255)
 
 
 # ---------------------------------------------------------------- packing

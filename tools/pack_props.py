@@ -13,15 +13,18 @@ ROOT = Path(__file__).resolve().parents[1]
 SRC = ROOT / 'art' / 'work' / 'baked_props'
 ATL = ROOT / 'public' / 'assets' / 'props'
 W = 2048
+# text-only decals removed in v0.6 (no generic lettering on the streets)
+DROP = {'graffiti_a', 'graffiti_b', 'graffiti_c'}
 SS = 4  # must match tools/baker/main.js
 # big background props are drawn smaller than life to match the painted facades
-SCALE = {'car_a': 0.56, 'car_b': 0.56, 'bus_stop': 0.72, 'container_a': 0.78, 'container_b': 0.78, 'forklift': 0.74, 'dumpster': 0.8, 'moto': 0.82, 'phone_booth': 0.85}
+SCALE = {'car_a': 0.56, 'car_b': 0.56, 'car_c': 0.56, 'bus_stop': 0.72, 'container_a': 0.78, 'container_b': 0.78, 'forklift': 0.74, 'dumpster': 0.8, 'moto': 0.82, 'phone_booth': 0.85}
 
 def main():
     old = json.loads((ATL / 'props.json').read_text())
     sheet = Image.open(ATL / 'props.png').convert('RGBA')
     frames = {}
     for name, f in old['frames'].items():
+        if name in DROP: continue
         r = f['frame']; frames[name] = sheet.crop((r['x'], r['y'], r['x'] + r['w'], r['y'] + r['h']))
     meta = json.loads((SRC / 'meta.json').read_text())
     for name in meta:

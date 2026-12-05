@@ -127,3 +127,28 @@ Pedido: voltar os personagens para o visual original e só melhorar os gráficos
 - **Inimigos e chefes**: voltaram a ser trocas de paleta dos heróis, como era originalmente, mas refeitas com regiões suavizadas e cores que preservam o sombreamento. Os efeitos de golpe mantêm suas cores.
 - **Jogo**: personagens desenhados 1:1 com filtro suave. Cenários e objetos continuam com o reskin 16-bit da v0.4.
 - **Testes**: 29/29 passando, capturas atualizadas.
+
+## 11. v0.6 — fachadas naturais, carros clássicos e a Ordem dos Iluminados (05/12/2026)
+
+Pedido: tirar as logos genéricas com texto nas placas, trocar os carros por modelos tipo Fusca e Camaro, e aproximar os vilões do projeto original (pastores e fanáticos religiosos).
+
+- **Placas**: as 15 placas com texto coladas sobre as fachadas (Centro, Entretenimento, Industrial e Complexo) foram removidas e a parede foi reconstruída a partir das bordas e da textura logo acima (`tools/clean_signs.py`). Também saíram as pichações com palavras ("SANTA", "PANCADA", "NEON"); a placa "SAÍDA" do metrô virou um pictograma (porta, figura correndo e seta) e o cartaz "2026" do ponto de ônibus ficou só com luz.
+- **Carros**: três clássicos genéricos, sem emblemas, modelados pelo perfil lateral: tipo Fusca (amarelo, arredondado, para-lamas separados e faróis redondos), muscle car tipo Camaro (laranja, capô longo, traseira fastback, faixas pretas e spoiler) e sedã tipo Opala (verde, três volumes, teto de vinil e frisos cromados).
+- **Vilões — Ordem dos Iluminados** (conceito de `docs/MOD_ARCADE.md`, sátira de líderes manipuladores, não de fiéis): os inimigos continuam sendo trocas de paleta dos heróis, agora com colarinho e gravata pintados no peito, sapato social e a aba do boné recortada para virar cabelo.
+
+  | Antes | Agora |
+  |---|---|
+  | Capanga | Obreiro (terno preto, gravata vermelha) |
+  | Armado | Missionário (camisa branca, gravata preta) |
+  | Ligeira | Missionária (blusa branca, saia azul-marinho) |
+  | Brutamontes | Diácono (terno cinza, careca) |
+  | Atirador | Fanático (túnica branca) |
+  | Elite | Capitão da Ordem (terno roxo, gravata dourada) |
+  | Dom Neon | Pastor Neon (terno rosa, gravata dourada) |
+  | Ferrugem | Bispo Ostentação (terno dourado) |
+  | Faísca | Apóstola do Caos |
+  | MC Blitz | Profeta do Apocalipse (túnica vermelha, cabelo branco) |
+  | Comandante | Pastora Naira (agora baseada na Miyuki) |
+
+  Os chefes mostram um balão com as falas do projeto original ao entrar e ao provocar.
+- **Testes**: 29/29 passando, capturas atualizadas.

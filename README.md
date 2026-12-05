@@ -76,10 +76,12 @@ tests/e2e/                          Playwright: gameplay (22 testes) e vídeos d
 - limpa o ruído de compressão sem borrar detalhes, com um pouco mais de contraste e cor;
 - redimensiona uma única vez para o tamanho de tela (Lanczos + nitidez), então o jogo desenha 1:1 em vez de encolher os sprites borrados em tempo real;
 - adiciona um contorno escuro fino;
-- refaz os inimigos e chefes como trocas de paleta dos heróis, como no jogo original, mas com regiões de cor suavizadas que mantêm o sombreamento, em vez das manchas da recoloração antiga;
+- refaz os inimigos e chefes como trocas de paleta dos heróis, como no jogo original, mas com regiões de cor suavizadas que mantêm o sombreamento. Desde a v0.6 eles são a **Ordem dos Iluminados** do conceito original (`docs/MOD_ARCADE.md`): obreiros e diáconos de terno e gravata (colarinho e gravata pintados no peito, aba do boné vira cabelo), missionários de camisa branca, fanáticos de túnica, e os chefes Pastor Neon, Bispo Ostentação, Apóstola do Caos, Profeta do Apocalipse e Pastora Naira, que provocam com as falas do projeto ("TÁ AMARRADO!", "RECEBA ESSA REVELAÇÃO!"…);
 - mapeia os nomes antigos de animação para o conjunto de golpes atual (jab, direto, rasteira, agarrão, joelhada…).
 
 **Objetos de rua: 3D com reskin pixel art 16-bit.** Os 35 objetos são modelados em three.js e reduzidos a pixel art por `tools/pixelart.py` (cel-shading, paleta limitada, linhas internas e contorno). O mesmo baker ainda sabe renderizar lutadores 3D (`npm run bake:3d-fighters`), mas isso sobrescreveria os sprites 2D.
+
+**Fachadas sem placas de texto (v0.6).** `python3 tools/clean_signs.py` remove as placas com nomes genéricos (LANCHES, FARMÁCIA…) que tinham sido coladas sobre as pinturas e reconstrói a parede por baixo; pichações com palavras saíram das fases, a placa de saída do metrô virou pictograma e o cartaz do ponto de ônibus ficou só com luz. Os carros são clássicos genéricos modelados pelo perfil lateral: um tipo Fusca, um muscle car tipo Camaro com faixas e um sedã tipo Opala com teto de vinil.
 
 **Cenários 16-bit.** `python3 tools/pixelize_stages.py` lê as pinturas em alta definição guardadas em `art/stages_hd/<tema>/` e grava as camadas do jogo em `public/assets/stages/`: paleta limitada por camada (neon e janelas acesas pesam mais), dither ordenado 4×4 só nos degradês, linhas escuras nas bordas fortes e gradação de cor para o tom dos sprites. Nunca lê a própria saída, então pode ser rodado de novo à vontade.
 

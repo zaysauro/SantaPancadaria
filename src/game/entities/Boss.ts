@@ -4,7 +4,10 @@ import { BOSSES, type BossDef, type BossMove, type BossPhase } from '../config/B
 import type { AttackDef } from '../config/CharacterStats';
 import type { HitInfo } from '../combat/DamageSystem';
 import type { StageScene } from '../scenes/StageScene';
-import { DEPTH_SPEED_RATIO } from '../GameConfig';
+import { DEPTH, DEPTH_SPEED_RATIO } from '../GameConfig';
+
+/** Catchphrases of the Ordem dos Iluminados (fictional satire of abusive leaders, not of believers). */
+const VILLAIN_LINES = ['A PAZ DO SENHOR, VARÃO!', 'TÁ AMARRADO!', 'CADÊ OS OBREIROS?!', 'RECEBA ESSA REVELAÇÃO!', 'DESCE O MANTO!', 'FOI PROVAÇÃO!'];
 
 type BState = 'waiting' | 'intro' | 'taunt' | 'idle' | 'approach' | 'attack' | 'recover' | 'hurt' | 'knockdown' | 'lying' | 'getup' | 'transform' | 'defeated';
 
@@ -176,8 +179,17 @@ export class Boss extends Fighter {
         this.playTimed(m === 'summon' ? 'taunt' : 'throw', undefined, 620, 'cross'); this.vx = 0; this.vz = 0;
         break;
       }
-      case 'taunt': this.setState('taunt'); this.play('victory', false, 'idle'); this.nextActionAt = time + 900; break;
+      case 'taunt': this.setState('taunt'); this.play('victory', false, 'idle'); this.nextActionAt = time + 900; this.say(); break;
     }
+  }
+
+  /** Villain catchphrase in a speech bubble (lines from the original concept, docs/MOD_ARCADE.md). */
+  say(line = Phaser.Utils.Array.GetRandom(VILLAIN_LINES) as string) {
+    const y = this.z - this.def.body.h - 40;
+    const t = this.scene.add.text(this.x, y, line, { fontFamily: 'Impact, "Arial Black", sans-serif', fontSize: '18px', color: '#1a0c24', backgroundColor: '#fff4d8', padding: { x: 8, y: 4 } })
+      .setOrigin(0.5, 1).setDepth(DEPTH.fx + 5).setScale(0.6);
+    this.scene.tweens.add({ targets: t, scale: 1, duration: 160, ease: 'Back.Out' });
+    this.scene.tweens.add({ targets: t, alpha: 0, y: y - 16, delay: 1300, duration: 300, onComplete: () => t.destroy() });
   }
 
   update(time: number, delta: number) {
@@ -195,7 +207,7 @@ export class Boss extends Fighter {
     switch (this.state) {
       case 'intro': {
         this.vx = -this.def.speed; this.vz = 0;
-        if (this.x <= this.scene.arena.xMax - 320) { this.vx = 0; this.setState('taunt'); this.play('victory', false, 'idle'); this.nextActionAt = time + 1500; this.scene.audio.play('boss_roar'); }
+        if (this.x <= this.scene.arena.xMax - 320) { this.vx = 0; this.setState('taunt'); this.play('victory', false, 'idle'); this.nextActionAt = time + 1500; this.scene.audio.play('boss_roar'); this.say(); }
         break;
       }
       case 'taunt': this.vx = 0; this.vz = 0; if (time >= this.nextActionAt) { this.setState('idle'); this.nextActionAt = time + 300; } break;

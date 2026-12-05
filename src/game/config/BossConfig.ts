@@ -38,7 +38,7 @@ const dash = (dmg: number, lunge = 600): AttackDef => ({ id: 'boss_dash', anim: 
 
 export const BOSSES: Record<string, BossDef> = {
   domneon: {
-    id: 'domneon', name: 'DOM NEON', title: 'O dono do Centro', atlas: 'domneon', scale: 1, speed: 110, runSpeed: 260, body: { w: 50, h: 140 }, weight: 2.2, score: 3000,
+    id: 'domneon', name: 'PASTOR NEON', title: 'Dono do templo do Centro', atlas: 'domneon', scale: 1, speed: 110, runSpeed: 260, body: { w: 50, h: 140 }, weight: 2.2, score: 3000,
     punch: punch(12), smash: smash(22), dash: dash(16), projectileFrame: 'ball_magenta', music: 'boss',
     stages: [{ hp: 420, phases: [
       { hpAbove: 0.66, speedMul: 1, cooldown: 800, near: { punch: 6, smash: 3 }, mid: { smash: 4, punch: 2 }, far: { projectile: 5, taunt: 1 } },
@@ -47,7 +47,7 @@ export const BOSSES: Record<string, BossDef> = {
     ] }],
   },
   ferrugem: {
-    id: 'ferrugem', name: 'FERRUGEM', title: 'Capataz do Distrito', atlas: 'ferrugem', scale: 1, speed: 90, runSpeed: 230, body: { w: 58, h: 160 }, weight: 3, score: 4000,
+    id: 'ferrugem', name: 'BISPO OSTENTAÇÃO', title: 'Tesoureiro da Ordem', atlas: 'ferrugem', scale: 1, speed: 90, runSpeed: 230, body: { w: 58, h: 160 }, weight: 3, score: 4000,
     punch: punch(14, 110), smash: smash(26), dash: dash(20, 700), projectileFrame: 'drum', music: 'boss',
     stages: [{ hp: 520, phases: [
       { hpAbove: 0.6, speedMul: 1, cooldown: 900, near: { smash: 5, punch: 4 }, mid: { dash: 4, smash: 2 }, far: { projectile: 4, dash: 3 } },
@@ -56,7 +56,7 @@ export const BOSSES: Record<string, BossDef> = {
     ] }],
   },
   faisca: {
-    id: 'faisca', name: 'FAÍSCA', title: 'Rainha dos Túneis', atlas: 'faisca', scale: 1, speed: 170, runSpeed: 360, body: { w: 36, h: 120 }, weight: 1, score: 4500,
+    id: 'faisca', name: 'APÓSTOLA DO CAOS', title: 'Pregadora dos Túneis', atlas: 'faisca', scale: 1, speed: 170, runSpeed: 360, body: { w: 36, h: 120 }, weight: 1, score: 4500,
     punch: { ...punch(9, 80), anim: 'kick', duration: 420, activeFrom: 160, activeTo: 280 }, smash: { ...smash(16), anim: 'special', duration: 720, activeFrom: 320, activeTo: 480 }, dash: { ...dash(14, 760), anim: 'sweep' },
     projectileFrame: 'weapon_placa', music: 'boss',
     stages: [{ hp: 380, phases: [
@@ -66,7 +66,7 @@ export const BOSSES: Record<string, BossDef> = {
     ] }],
   },
   mcblitz: {
-    id: 'mcblitz', name: 'MC BLITZ', title: 'Astro do Distrito', atlas: 'mcblitz', scale: 1, speed: 120, runSpeed: 280, body: { w: 48, h: 138 }, weight: 1.8, score: 5000,
+    id: 'mcblitz', name: 'PROFETA DO APOCALIPSE', title: 'A voz dos megatelões', atlas: 'mcblitz', scale: 1, speed: 120, runSpeed: 280, body: { w: 48, h: 138 }, weight: 1.8, score: 5000,
     punch: punch(12), smash: smash(20), dash: dash(16), projectileFrame: 'ball_magenta', summonKind: 'capanga', music: 'boss',
     stages: [{ hp: 460, phases: [
       { hpAbove: 0.66, speedMul: 1, cooldown: 700, near: { punch: 6, smash: 2 }, mid: { dash: 3, spread: 3, summon: 2 }, far: { spread: 4, summon: 3, taunt: 1 } },
@@ -75,14 +75,14 @@ export const BOSSES: Record<string, BossDef> = {
     ] }],
   },
   comandante: {
-    id: 'comandante', name: 'COMANDANTE', title: 'Líder do Complexo do Caos', atlas: 'comandante', scale: 1, speed: 120, runSpeed: 290, body: { w: 52, h: 150 }, weight: 2.6, score: 10000,
+    id: 'comandante', name: 'PASTORA NAIRA', title: 'Líder da Ordem dos Iluminados', atlas: 'comandante', scale: 1, speed: 120, runSpeed: 290, body: { w: 52, h: 150 }, weight: 2.6, score: 10000,
     punch: punch(14, 100), smash: smash(26), dash: dash(20, 720), projectileFrame: 'ball_red', summonKind: 'armado', music: 'boss',
     stages: [
-      { hp: 480, name: 'COMANDANTE', phases: [
+      { hp: 480, name: 'PASTORA NAIRA', phases: [
         { hpAbove: 0.5, speedMul: 1, cooldown: 700, near: { punch: 6, smash: 3 }, mid: { dash: 4, smash: 2, spread: 2 }, far: { spread: 5, summon: 2, dash: 2 } },
         { hpAbove: 0, speedMul: 1.15, cooldown: 550, near: { punch: 5, smash: 4 }, mid: { dash: 4, shockwave: 3 }, far: { spread: 4, dash: 4, summon: 2 } },
       ] },
-      { hp: 560, name: 'COMANDANTE · FÚRIA', phases: [
+      { hp: 560, name: 'PASTORA NAIRA · REVELAÇÃO', phases: [
         { hpAbove: 0.5, speedMul: 1.3, cooldown: 450, near: { punch: 4, smash: 5 }, mid: { dash: 5, shockwave: 4 }, far: { spread: 5, dash: 5 }, tint: 0xff6060 },
         { hpAbove: 0, speedMul: 1.5, cooldown: 350, near: { smash: 6, punch: 3 }, mid: { shockwave: 6, dash: 4 }, far: { spread: 6, dash: 6 }, tint: 0xff3030 },
       ] },

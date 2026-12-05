@@ -32,18 +32,102 @@ function wheel(parent, x, z, r = 30, w = 20) {
   mesh(cyl(r * 0.55, r * 0.55, w + 1, 18), metal('#b8bcc4', 0.3), parent, [x, r, z], [1, 1, 1], [Math.PI / 2, 0, 0]);
 }
 
-function car(color) {
+// Classic street cars (generic shapes, no badges), each built from its side
+// profile: a round "beetle", a late-60s fastback muscle coupe with hood
+// stripes, and a long three-box sedan with a vinyl roof.
+function profileBody(pts, depth, material, parent, { spline = false, bevel = 7 } = {}) {
+  const sh = new THREE.Shape();
+  sh.moveTo(pts[0][0], pts[0][1]);
+  if (spline) sh.splineThru(pts.slice(1).map(([x, y]) => new THREE.Vector2(x, y)));
+  else for (const [x, y] of pts.slice(1)) sh.lineTo(x, y);
+  sh.closePath();
+  const g = new THREE.ExtrudeGeometry(sh, { depth, bevelEnabled: bevel > 0, bevelThickness: bevel, bevelSize: bevel * 0.8, bevelSegments: 3, curveSegments: 28 });
+  g.translate(0, 0, -depth / 2);
+  g.computeVertexNormals();
+  return mesh(g, material, parent);
+}
+const carGlass = () => mat('#1a2430', 'leather', { rough: 0.08, metal: 0.6 });
+const chromeM = () => metal('#d8dce4', 0.25);
+
+function beetle(color) {
   const o = new THREE.Object3D();
-  const body = mat(color, 'leather', { rough: 0.28, metal: 0.35 });
-  mesh(rbox(380, 70, 170, 22), body, o, [0, 62, 0]);
-  mesh(rbox(220, 62, 150, 26), body, o, [-20, 120, 0]);
-  const win = mat('#1c2632', 'leather', { rough: 0.08, metal: 0.6 });
-  mesh(rbox(204, 46, 152, 16), win, o, [-20, 124, 0]);
-  mesh(rbox(10, 54, 152, 4), body, o, [-30, 122, 0]);
-  for (const x of [-120, 120]) for (const z of [-70, 70]) wheel(o, x, z, 31, 22);
-  for (const z of [-55, 55]) { mesh(rbox(6, 14, 30, 4), glow('#fff4c8', 2.2), o, [190, 72, z]); mesh(rbox(6, 12, 26, 4), glow('#ff2a2a', 1.6), o, [-190, 74, z]); }
-  mesh(rbox(10, 16, 160, 6), metal('#2a2a2e'), o, [190, 40, 0]); mesh(rbox(10, 16, 160, 6), metal('#2a2a2e'), o, [-190, 40, 0]);
+  const body = mat(color, 'leather', { rough: 0.3, metal: 0.3 });
+  // round silhouette: short sloped nose, tall domed cabin, rounded tail
+  profileBody([[-190, 36], [-204, 58], [-194, 88], [-156, 116], [-96, 146], [-30, 154], [30, 146], [68, 116], [130, 100], [184, 90], [204, 66], [196, 38], [-190, 36]], 104, body, o, { spline: true, bevel: 10 });
+  profileBody([[-134, 112], [-92, 136], [-30, 144], [20, 138], [48, 112]], 128, carGlass(), o, { bevel: 0 });   // side windows
+  mesh(rbox(5, 30, 112, 3), body, o, [-40, 128, 0]);                                // window pillar
+  for (const x of [-128, 128]) for (const z of [-1, 1]) {
+    mesh(sphere(100, 24, 16), body, o, [x, 62, z * 60], [0.62, 0.34, 0.2]);          // separate round fenders
+    wheel(o, x, z * 70, 29, 18);
+  }
+  for (const z of [-1, 1]) {
+    mesh(rbox(150, 7, 18, 3), mat('#1a1a1c', 'leather'), o, [0, 34, z * 66]);        // running boards
+    mesh(sphere(11, 14, 10), glow('#fff2c0', 2.2), o, [176, 78, z * 60]);             // headlights on the fenders
+    mesh(sphere(7, 12, 8), glow('#ff3030', 1.6), o, [-184, 74, z * 62], [1, 1.5, 1]);
+  }
+  for (const x of [-212, 212]) mesh(rbox(8, 9, 150, 4), chromeM(), o, [x, 40, 0]);  // bumpers
+  for (let i = 0; i < 5; i++) mesh(box(3, 3, 46), mat('#1e1e20', 'leather'), o, [-200, 72 + i * 6, 0]);   // engine-lid vents
   return o;
+}
+
+function muscle(color, stripe = '#141416') {
+  const o = new THREE.Object3D();
+  const body = mat(color, 'leather', { rough: 0.22, metal: 0.4 });
+  const black = mat(stripe, 'leather', { rough: 0.3 });
+  // long hood, short deck, low fastback roof
+  profileBody([[-234, 28], [-238, 70], [-232, 88], [-160, 92], [-84, 126], [-20, 130], [44, 96], [120, 90], [234, 86], [240, 62], [236, 28]], 168, body, o, { bevel: 7 });
+  profileBody([[-150, 96], [-84, 122], [-22, 125], [34, 96]], 182, carGlass(), o, { bevel: 0 });
+  for (const z of [-15, 15]) {
+    mesh(rbox(190, 2, 14, 1), black, o, [138, 94, z], [1, 1, 1], [0, 0, D(1.2)]);   // hood stripes
+    mesh(rbox(66, 2, 14, 1), black, o, [-196, 97, z]);
+  }
+  mesh(rbox(6, 26, 150, 3), black, o, [247, 60, 0]);                                 // full-width grille
+  for (const z of [-1, 1]) {
+    mesh(rbox(5, 14, 24, 4), glow('#fff4c8', 2.2), o, [249, 62, z * 60]);
+    mesh(rbox(6, 12, 52, 3), glow('#ff2a2a', 1.6), o, [-246, 72, z * 44]);
+    mesh(rbox(330, 5, 3, 2), black, o, [10, 70, z * 92]);                            // side stripe
+  }
+  mesh(rbox(22, 6, 176, 3), body, o, [-228, 96, 0]);                                 // ducktail spoiler
+  for (const x of [-250, 250]) mesh(rbox(8, 10, 176, 4), chromeM(), o, [x, 36, 0]);
+  for (const x of [-150, 152]) for (const z of [-1, 1]) wheel(o, x, z * 80, 34, 26);
+  return o;
+}
+
+function sedan(color, roof = '#e8e2d0') {
+  const o = new THREE.Object3D();
+  const body = mat(color, 'leather', { rough: 0.25, metal: 0.38 });
+  // three boxes: hood, cabin with upright glass, long trunk
+  profileBody([[-242, 30], [-246, 70], [-238, 86], [-150, 90], [-110, 128], [20, 130], [70, 90], [238, 84], [246, 66], [242, 30]], 162, body, o, { bevel: 7 });
+  profileBody([[-140, 94], [-106, 122], [16, 124], [58, 94]], 176, carGlass(), o, { bevel: 0 });
+  mesh(rbox(128, 5, 160, 3), mat(roof, 'leather', { rough: 0.5 }), o, [-44, 136, 0]);   // vinyl roof
+  for (const z of [-1, 1]) {
+    for (const zz of [64, 40]) mesh(cyl(9, 9, 6, 16), glow('#fff4c8', 2.2), o, [252, 64, z * zz], [1, 1, 1], [0, 0, Math.PI / 2]);
+    mesh(rbox(6, 14, 40, 3), glow('#ff2a2a', 1.6), o, [-252, 70, z * 56]);
+    mesh(rbox(400, 4, 3, 1), chromeM(), o, [0, 76, z * 88.5]);
+  }
+  mesh(rbox(6, 26, 120, 3), mat('#18181a', 'leather'), o, [252, 60, 0]);
+  for (const x of [-256, 256]) mesh(rbox(8, 10, 178, 4), chromeM(), o, [x, 40, 0]);
+  for (const x of [-152, 152]) for (const z of [-1, 1]) wheel(o, x, z * 78, 32, 22);
+  return o;
+}
+
+/** Pictogram canvas: no lettering, just shapes (exit arrow and running figure). */
+function exitTex() {
+  const c = document.createElement('canvas'); c.width = 512; c.height = 144;
+  const g = c.getContext('2d');
+  g.fillStyle = '#1a7a3a'; g.fillRect(0, 0, 512, 144);
+  g.strokeStyle = '#e8fff0'; g.lineWidth = 8; g.strokeRect(10, 10, 492, 124);
+  g.fillStyle = '#e8fff0';
+  g.fillRect(70, 28, 60, 88);                                    // door
+  g.fillStyle = '#1a7a3a'; g.fillRect(84, 40, 32, 76);
+  g.fillStyle = '#e8fff0';
+  g.beginPath(); g.arc(190, 40, 13, 0, Math.PI * 2); g.fill();   // running figure
+  g.lineWidth = 12; g.lineCap = 'round'; g.strokeStyle = '#e8fff0';
+  g.beginPath(); g.moveTo(184, 58); g.lineTo(172, 90); g.lineTo(150, 112); g.moveTo(172, 90); g.lineTo(198, 102); g.lineTo(204, 122);
+  g.moveTo(184, 62); g.lineTo(160, 70); g.moveTo(184, 62); g.lineTo(212, 78); g.stroke();
+  g.beginPath(); g.moveTo(270, 72); g.lineTo(420, 72); g.stroke();   // arrow
+  g.beginPath(); g.moveTo(452, 72); g.lineTo(400, 34); g.lineTo(400, 110); g.closePath(); g.fill();
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
 }
 
 function crate(size) {
@@ -68,8 +152,9 @@ function drumP(color, label, h = 88) {
 }
 
 export const PROPS = {
-  car_a: () => car('#b3262e'),
-  car_b: () => car('#2a5aa8'),
+  car_a: () => beetle('#e2c25a'),
+  car_b: () => muscle('#d8571e'),
+  car_c: () => sedan('#2f5e3e'),
   crate: () => crate(66),
   crate_big: () => crate(92),
   drum: () => drumP('#a82424', '#f2c21b'),
@@ -179,7 +264,8 @@ export const PROPS = {
   },
   sign_exit: () => {
     const o = new THREE.Object3D();
-    mesh(box(220, 62, 8), new THREE.MeshStandardMaterial({ map: textTex('SAÍDA  ➜', '#123a9c', '#e8f2ff'), emissive: new THREE.Color('#5a8aff'), emissiveIntensity: 0.6, emissiveMap: textTex('SAÍDA  ➜', '#123a9c', '#e8f2ff') }), o, [0, 31, 0]);
+    const t = exitTex();
+    mesh(box(220, 62, 8), new THREE.MeshStandardMaterial({ map: t, emissive: new THREE.Color('#4adf7a'), emissiveIntensity: 0.6, emissiveMap: t }), o, [0, 31, 0]);
     return o;
   },
   hydrant: () => {
@@ -227,7 +313,7 @@ export const PROPS = {
     for (const x of [-140, 140]) mesh(box(8, 220, 8), m, o, [x, 110, -40]);
     mesh(rbox(310, 8, 110, 3), m, o, [0, 224, -10]);
     mesh(box(280, 170, 2), glass('#8ab8d8', 0.3), o, [0, 120, -44]);
-    mesh(box(110, 160, 6), new THREE.MeshStandardMaterial({ map: textTex('2026', '#1a2f6a', '#9fe0ff', 256, 360, 'bold 90px Impact'), emissive: new THREE.Color('#5a8acc'), emissiveIntensity: 0.7 }), o, [-90, 118, -40]);
+    mesh(box(110, 160, 6), glow('#7fb4e8', 0.9), o, [-90, 118, -40]);                // blank lit ad panel
     mesh(rbox(160, 6, 36, 2), mat('#9a6a3c', 'canvas'), o, [40, 48, -26]);
     for (const x of [-30, 110]) mesh(box(5, 46, 5), m, o, [x, 24, -26]);
     return o;
