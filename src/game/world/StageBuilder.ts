@@ -33,6 +33,7 @@ export class StageBuilder {
   private decor: Phaser.GameObjects.Image[] = [];
   private haze: Phaser.GameObjects.Rectangle | null = null;
   private rain: Phaser.GameObjects.Particles.ParticleEmitter | null = null;
+  private snow: Phaser.GameObjects.Particles.ParticleEmitter[] = [];
   private steamSpots: number[] = [];
   private train: Phaser.GameObjects.Image | null = null;
   trainActive = false;
@@ -63,6 +64,7 @@ export class StageBuilder {
     this.floor.setSize(w, 220); this.front?.setSize(w, 70);
     this.haze?.setSize(w, GAME_HEIGHT);
     this.rain?.updateConfig({ x: { min: -100, max: w + 100 } });
+    for (const e of this.snow) e.updateConfig({ x: { min: -160, max: w + 60 } });
     this.atmos.relayout(w);
   }
 
@@ -134,6 +136,19 @@ export class StageBuilder {
     if (ev.includes('rain')) {
       this.rain = s.add.particles(0, 0, 'items', { frame: 'rain', x: { min: -100, max: VW + 100 }, y: -20, lifespan: 1100, speedY: { min: 520, max: 700 }, speedX: { min: 90, max: 140 }, scale: { min: 0.7, max: 1.3 }, alpha: { start: 0.5, end: 0.1 }, quantity: this.def.theme === 'centro' ? 3 : 1, frequency: 24, rotate: -12 }).setScrollFactor(0).setDepth(DEPTH.rain);
       s.time.addEvent({ delay: 14000, loop: true, callback: () => { if (Math.random() < 0.6) s.cameras.main.flash(120, 120, 140, 200, true); } });
+    }
+    if (ev.includes('snow')) {
+      // blizzard in two depths: fine flakes behind the street, big soft ones in front of the camera
+      if (!s.textures.exists('snowflake')) {
+        const t = s.textures.createCanvas('snowflake', 8, 8)!, g = t.getContext();
+        g.fillStyle = 'rgba(220,232,255,0.35)'; g.fillRect(1, 1, 6, 6);
+        g.fillStyle = 'rgba(235,242,255,0.8)'; g.fillRect(2, 2, 4, 4);
+        g.fillStyle = '#ffffff'; g.fillRect(3, 3, 2, 2);
+        t.refresh();
+      }
+      const wind = { speedX: { min: -40, max: 110 }, x: { min: -160, max: VW + 60 }, y: -10 };
+      this.snow.push(s.add.particles(0, 0, 'snowflake', { ...wind, lifespan: 5200, speedY: { min: 50, max: 90 }, scale: { min: 0.3, max: 0.55 }, alpha: { start: 0.8, end: 0.35 }, quantity: 2, frequency: 55 }).setScrollFactor(0).setDepth(DEPTH.mid + 3));
+      this.snow.push(s.add.particles(0, 0, 'snowflake', { ...wind, lifespan: 3200, speedY: { min: 140, max: 210 }, speedX: { min: 30, max: 190 }, scale: { min: 0.8, max: 1.5 }, alpha: { start: 0.95, end: 0.5 }, quantity: 1, frequency: 75 }).setScrollFactor(0).setDepth(DEPTH.rain));
     }
     const hazeColor = { centro: 0xff3fa4, industrial: 0xff8040, metro: 0x80c0ff, entretenimento: 0xff40c0, complexo: 0xff3040 }[this.def.theme];
     this.haze = s.add.rectangle(0, 0, VW, GAME_HEIGHT, hazeColor, 0.04).setOrigin(0).setScrollFactor(0).setDepth(DEPTH.mid + 1).setBlendMode(Phaser.BlendModes.ADD);

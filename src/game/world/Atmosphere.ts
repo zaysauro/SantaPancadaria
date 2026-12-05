@@ -30,6 +30,7 @@ export class Atmosphere {
   private shade: Phaser.GameObjects.Image;
   private fog: Phaser.GameObjects.Image;
   private rainFar: Phaser.GameObjects.Particles.ParticleEmitter | null = null;
+  private vignette: Phaser.GameObjects.Image;
 
   constructor(private scene: Phaser.Scene, private theme: Theme, midH: number) {
     const cfg = THEME[theme];
@@ -55,6 +56,9 @@ export class Atmosphere {
     const fgKey = `fg_${theme}`;
     if (!scene.textures.exists(fgKey)) this.bakeForeground(fgKey, theme);
     this.fg = scene.add.tileSprite(0, GAME_HEIGHT - 230, W, 230, fgKey).setOrigin(0).setScrollFactor(0).setDepth(DEPTH.front - 1);
+    // noir vignette: the corners fall into darkness, the eye goes to the fight
+    if (!scene.textures.exists('vignette')) this.bakeVignette();
+    this.vignette = scene.add.image(0, 0, 'vignette').setOrigin(0).setScrollFactor(0).setDepth(DEPTH.rain + 5).setDisplaySize(W, GAME_HEIGHT);
     if (cfg.rainFar) {
       this.rainFar = scene.add.particles(0, 0, 'items', { frame: 'rain', x: { min: -100, max: W + 100 }, y: -20, lifespan: 1500, speedY: { min: 300, max: 380 }, speedX: { min: 50, max: 70 }, scale: { min: 0.35, max: 0.55 }, alpha: { start: 0.35, end: 0.05 }, quantity: 2, frequency: 30, rotate: -10 })
         .setScrollFactor(0).setDepth(DEPTH.mid + 3);
@@ -88,7 +92,7 @@ export class Atmosphere {
 
   relayout(w: number) {
     this.refl?.setSize(w, 150); this.fg?.setSize(w, 230);
-    this.shade.setDisplaySize(w, GAME_HEIGHT - FLOOR_TOP); this.fog.setDisplaySize(w, 120);
+    this.shade.setDisplaySize(w, GAME_HEIGHT - FLOOR_TOP); this.vignette.setDisplaySize(w, GAME_HEIGHT); this.fog.setDisplaySize(w, 120);
     this.rainFar?.updateConfig({ x: { min: -100, max: w + 100 } });
   }
 
@@ -129,6 +133,15 @@ export class Atmosphere {
     gr.addColorStop(1, 'rgba(4,2,12,0.42)');
     g.fillStyle = gr; g.fillRect(0, 0, 64, h);
     void FLOOR_BOTTOM;
+    t.refresh();
+  }
+
+  private bakeVignette() {
+    const w = 240, h = 135;
+    const { t, g } = this.canvas('vignette', w, h);
+    const gr = g.createRadialGradient(w / 2, h * 0.55, h * 0.45, w / 2, h * 0.55, w * 0.62);
+    gr.addColorStop(0, 'rgba(2,3,10,0)'); gr.addColorStop(0.6, 'rgba(2,3,10,0.28)'); gr.addColorStop(1, 'rgba(2,3,10,0.62)');
+    g.fillStyle = gr; g.fillRect(0, 0, w, h);
     t.refresh();
   }
 

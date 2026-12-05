@@ -147,6 +147,8 @@ export class StageScene extends Phaser.Scene {
     this.cameras.main.zoomTo(1.15, 600, 'Sine.easeOut');
     this.time.timeScale = 0.35; this.anims.globalTimeScale = 0.4;
     this.time.delayedCall(260, () => { this.time.timeScale = 1; this.anims.globalTimeScale = 1; });
+    this.cinematicBars(2900);
+    this.cameras.main.flash(260, 200, 220, 255, true);
     this.time.addEvent({ delay: 180, repeat: 10, callback: () => this.effects.burst(boss.x + Phaser.Math.Between(-50, 50), boss.z - Phaser.Math.Between(20, 140), Phaser.Math.RND.pick([0xff3fa4, 0x2ee6ff, 0xffd84a]), 18, 260) });
     for (const e of [...this.enemies]) if (e.alive) e.takeHit({ damage: 999, knockback: 300, launch: 300, heavy: true, dir: 1, hitstop: 0, source: null, sfx: 'hit', point: { x: e.x, y: e.z - 50 } });
     this.events.emit('toast', `${boss.displayName} DERROTADO!`);
@@ -154,6 +156,13 @@ export class StageScene extends Phaser.Scene {
     this.time.delayedCall(900, () => { this.player.startVictory(); this.audio.play('victory'); });
     this.time.delayedCall(2500, () => { this.tweens.add({ targets: boss.sprite, alpha: 0, duration: 1200 }); });
     this.time.delayedCall(3600, () => this.finish());
+  }
+
+  /** Film letterbox for the final blow: black bars slide in, hold, slide out. */
+  private cinematicBars(hold: number) {
+    const W = this.scale.width, bh = 46;
+    const bars = [0, GAME_HEIGHT].map((y, i) => this.add.rectangle(0, y, W, bh, 0x000000).setOrigin(0, i).setScrollFactor(0).setDepth(900).setScale(1, 0));
+    this.tweens.add({ targets: bars, scaleY: 1, duration: 260, ease: 'Quad.Out', yoyo: true, hold, onComplete: () => bars.forEach(b => b.destroy()) });
   }
 
   lockArena() {

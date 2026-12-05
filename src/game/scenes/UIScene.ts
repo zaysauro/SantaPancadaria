@@ -72,7 +72,8 @@ export class UIScene extends Phaser.Scene {
     this.tweens.add({ targets: this.goArrow, x: W - 50, duration: 420, yoyo: true, repeat: -1 });
 
     const st = this.stage;
-    st.events.on('stage-intro', (d: StageDef) => this.showBanner(`FASE ${d.id} — ${d.name}`, d.subtitle));
+    const comic = this.buildComicIntro(st.def);
+    st.events.on('stage-intro', () => this.playComicIntro(comic));
     st.events.on('toast', (t: string) => this.showToast(t));
     st.events.on('energy-low', () => { this.lowEnergyUntil = this.time.now + 500; });
     st.events.on('boss-start', () => { this.bossName.setText(st.boss.displayName).setVisible(true); this.bossBar.setVisible(true); this.shownBoss = 0; this.showBanner(st.boss.def.name, st.boss.def.title); this.goArrow.setVisible(false); });
@@ -91,6 +92,60 @@ export class UIScene extends Phaser.Scene {
     this.banner.setText(t).setAlpha(0).setScale(1.3); this.bannerSub.setText(sub).setAlpha(0);
     this.tweens.add({ targets: this.banner, alpha: 1, scale: 1, duration: 260, yoyo: true, hold: 1600, ease: 'Back.Out' });
     this.tweens.add({ targets: this.bannerSub, alpha: 1, duration: 300, delay: 200, yoyo: true, hold: 1400 });
+  }
+  /**
+   * Stage opening told like a graphic novel: three tilted panels (two crops of
+   * the stage in cold noir tones and the hero's close-up) with cream caption
+   * boxes. Each panel is painted once into its own canvas texture, so showing
+   * it costs one image draw (separate texts and crops cost several frames'
+   * worth of draw calls in software rendering).
+   */
+  private buildComicIntro(d: StageDef) {
+    const W = this.scale.width, theme = d.theme, hero = this.stage.run.hero;
+    const src = (k: string) => this.textures.get(k).getSourceImage() as HTMLImageElement | HTMLCanvasElement;
+    const sky = src(`${theme}_sky`), mid = src(`${theme}_mid`), face = src(`portrait_${hero}`);
+    const paint = (key: string, w: number, h: number, art: (g: CanvasRenderingContext2D) => void, cap: string, capBelow: boolean) => {
+      if (this.textures.exists(key)) this.textures.remove(key);
+      const P = 6, t = this.textures.createCanvas(key, w + P * 2, h + P * 2 + 14)!, g = t.getContext();
+      g.imageSmoothingEnabled = false;
+      g.fillStyle = '#000'; g.fillRect(P - 4, P + 10, w + 8, h + 8);
+      g.fillStyle = '#f4f0e6'; g.fillRect(P - 1, P + 13, w + 2, h + 2);
+      g.save(); g.beginPath(); g.rect(P, P + 14, w, h); g.clip(); g.translate(P, P + 14); art(g);
+      g.globalCompositeOperation = 'multiply'; g.fillStyle = '#aab8d0'; g.fillRect(0, 0, w, h); g.restore();
+      // caption box
+      g.font = 'italic bold 14px Georgia, "Times New Roman", serif';
+      const words = cap.split(' '), lines: string[] = []; let line = '';
+      for (const wd of words) { const tst = line ? `${line} ${wd}` : wd; if (g.measureText(tst).width > w - 40 && line) { lines.push(line); line = wd; } else line = tst; }
+      lines.push(line);
+      const bw = Math.max(...lines.map(l => g.measureText(l).width)) + 16, bh = lines.length * 17 + 9;
+      const bx = P + (capBelow ? 10 : -4), by = capBelow ? P + 14 + h - bh - 8 : P;
+      g.fillStyle = '#0a0806'; g.fillRect(bx - 2, by - 2, bw + 4, bh + 4);
+      g.fillStyle = '#f1e4b8'; g.fillRect(bx, by, bw, bh);
+      g.fillStyle = '#1a1410'; g.textBaseline = 'top';
+      lines.forEach((l, i) => g.fillText(l, bx + 8, by + 5 + i * 17));
+      t.refresh();
+      return key;
+    };
+    const view = (ox: number, zoom: number) => (g: CanvasRenderingContext2D, w: number, h: number) => {
+      const sk = h / 540; g.drawImage(sky, ox, 0, w / sk, 540, 0, 0, w, h);
+      const sc = (h / mid.height) * zoom; g.drawImage(mid, ox, mid.height - h / sc, w / sc, h / sc, 0, 0, w, h);
+    };
+    const x0 = W / 2 - 400;
+    const defs: [number, number, number, number, number, (g: CanvasRenderingContext2D) => void, string, boolean][] = [
+      [x0, 106, 300, 150, -2, g => view(60, 1)(g, 300, 150), `FASE ${d.id} — ${d.name}`, false],
+      [x0 + 318, 116, 170, 150, 1.5, g => { g.fillStyle = '#0c1020'; g.fillRect(0, 0, 170, 150); g.imageSmoothingEnabled = true; g.drawImage(face, 10, 0, 150, 150); }, hero === 'bruno' ? 'Bruno.' : 'Miyuki.', false],
+      [x0 + 506, 102, 294, 160, -1, g => view(430, 1.6)(g, 294, 160), d.subtitle + '.', true],
+    ];
+    return defs.map(([x, y, w, h, rot, art, cap, below], i) =>
+      this.add.image(x - 6, y - 6, paint(`comic_${i}`, w, h, art, cap, below)).setOrigin(0).setAngle(rot).setAlpha(0).setScale(0.86));
+  }
+  /** Built hidden in create() (text and crops cost a frame); only tweened here. */
+  private playComicIntro(panels: Phaser.GameObjects.Image[]) {
+    panels.forEach((p, i) => {
+      this.tweens.add({ targets: p, alpha: 1, scale: 1, duration: 220, delay: i * 260, ease: 'Back.Out' });
+      this.time.delayedCall(i * 260, () => AudioManager.get().play('ui'));
+      this.tweens.add({ targets: p, alpha: 0, y: p.y - 30, duration: 320, delay: 2900 + i * 90, ease: 'Quad.In', onComplete: () => p.destroy() });
+    });
   }
   private showToast(t: string) { this.toast.setText(t).setAlpha(0).setY(240); this.tweens.add({ targets: this.toast, alpha: 1, y: 226, duration: 220, yoyo: true, hold: 1300 }); }
 

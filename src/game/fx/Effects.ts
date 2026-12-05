@@ -81,6 +81,30 @@ export class Effects {
     }
   }
 
+  /** Impact marks that stay on the floor for a while (gritty noir action). */
+  private marks: Phaser.GameObjects.Image[] = [];
+  splat(x: number, z: number, dir: number, big = false) {
+    if (!this.scene.textures.exists('splat_0')) this.bakeSplats();
+    const m = this.scene.add.image(x + dir * Phaser.Math.Between(8, 30), z + Phaser.Math.Between(-3, 4), `splat_${Phaser.Math.Between(0, 2)}`)
+      .setDepth(DEPTH.floorDecor + 1).setFlipX(dir < 0).setScale(big ? 1.25 : 0.85, big ? 1.25 : 0.85).setAlpha(0.85);
+    this.marks.push(m);
+    if (this.marks.length > 28) this.marks.shift()!.destroy();
+    this.scene.tweens.add({ targets: m, alpha: 0, delay: 16000, duration: 3000, onComplete: () => { this.marks = this.marks.filter(k => k !== m); m.destroy(); } });
+  }
+  /** Three pixel-art splatter shapes, flattened for the floor's perspective. */
+  private bakeSplats() {
+    let seed = 7;
+    const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
+    for (let v = 0; v < 3; v++) {
+      const t = this.scene.textures.createCanvas(`splat_${v}`, 48, 16)!, g = t.getContext();
+      const blob = (cx: number, cy: number, r: number, col: string) => { g.fillStyle = col; g.beginPath(); g.ellipse(cx, cy, r, r * 0.42, 0, 0, Math.PI * 2); g.fill(); };
+      blob(14, 8, 6 + v, '#2a0508');                                         // pool
+      for (let i = 0; i < 9; i++) { const d = 6 + rnd() * 30; blob(14 + d, 8 + (rnd() - 0.5) * 7, Math.max(0.8, 3.2 - d / 12), '#3a070c'); }   // drops thrown along the hit
+      blob(12, 7, 3 + v * 0.6, '#5a0c14'); g.fillStyle = '#8a2a30'; g.fillRect(11, 6, 2, 1);   // wet highlight
+      t.setFilter(Phaser.Textures.FilterMode.NEAREST); t.refresh();
+    }
+  }
+
   shake(intensity = 0.004, duration = 120) { this.scene.cameras.main.shake(duration, intensity); }
   flash(color = 0xffffff, duration = 80) { const c = (color >> 16) & 255, m = (color >> 8) & 255, y = color & 255; this.scene.cameras.main.flash(duration, c, m, y, true); }
 }

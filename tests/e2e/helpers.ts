@@ -69,6 +69,13 @@ export async function hold(page: Page, key: string, ms: number) {
   await page.keyboard.up(key);
 }
 
+/** Holds a direction until the player passes x (game time, not wall time, decides how far a walk goes). */
+export async function walkTo(page: Page, x: number, key = 'KeyD', maxMs = 5000) {
+  await page.keyboard.down(key);
+  await page.waitForFunction((tx) => (((window as unknown as { santaGame: Phaser.Game }).santaGame.scene.getScene('Stage') as unknown as { player: { x: number } }).player.x >= tx), x, { timeout: maxMs }).catch(() => undefined);
+  await page.keyboard.up(key);
+}
+
 /** Walks the player next to the nearest live enemy on its lane and punches until it dies (or gives up). */
 export async function fightNearestEnemy(page: Page, maxIters = 60) {
   for (let i = 0; i < maxIters; i++) {

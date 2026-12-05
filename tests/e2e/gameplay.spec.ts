@@ -1,5 +1,5 @@
 import { test, expect, type Page } from '@playwright/test';
-import { startStage, startFromMenu, snapshot, debugCall, hold, waitForScene, setPlayer, fightNearestEnemy } from './helpers';
+import { startStage, startFromMenu, snapshot, debugCall, hold, walkTo, waitForScene, setPlayer, fightNearestEnemy } from './helpers';
 
 const SHOT = (name: string) => ({ path: `art/screenshots/${name}.png` });
 
@@ -144,7 +144,7 @@ test.describe('Núcleo beat ’em up', () => {
 
   test('onda de inimigos: arena trava, inimigos atacam em turnos, derrota libera o GO', async ({ page }) => {
     await startStage(page, 1);
-    await hold(page, 'KeyD', 1700);
+    await walkTo(page, 560);   // first wave triggers at x=520
     await page.waitForTimeout(1500);
     let s = await snapshot(page);
     expect(s.locked).toBeTruthy(); expect(s.enemies).toBeGreaterThan(0);
@@ -170,7 +170,7 @@ test.describe('Núcleo beat ’em up', () => {
 
   test('vidas: morrer renasce no lugar; sem vidas → game over → continuar', async ({ page }) => {
     await startStage(page, 1);
-    await hold(page, 'KeyD', 1700); await page.waitForTimeout(1200);
+    await walkTo(page, 560); await page.waitForTimeout(1200);
     await setPlayer(page, { hp: 1 });
     let s = await snapshot(page);
     const lives0 = s.lives;

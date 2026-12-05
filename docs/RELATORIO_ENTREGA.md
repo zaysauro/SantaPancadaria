@@ -181,3 +181,15 @@ Pedido: tirar as logos genéricas com texto nas placas, trocar os carros por mod
 - **Cenários:** `tools/bake_glow.py` embute o halo do neon e das janelas acesas nas camadas `sky` e `mid` (intensidade por fase; o metrô, iluminado por fluorescentes, recebe menos). Testado como camada aditiva em tempo real: custava ~25% do FPS, por isso foi para o pipeline.
 - **Letreiros de neon:** `tools/neon_signs.py` gera 8 letreiros sem texto, empacotados no atlas de objetos (56 quadros); no jogo cada um tem uma cópia aditiva que respira, falhas aleatórias e uma luz na parede. Estão nas fases centro e entretenimento.
 - **Desempenho:** FPS igual ao da v0.7.2 (fase 1 ≈ 52–53, fase 4 ≈ 55–57 no Chromium com renderização por software).
+
+## 16. v0.9 — noir de bolso (05/12/2026)
+
+- **Referência:** Max Payne para Game Boy Advance (Mobius Entertainment, 2003), usado só como referência de clima: as resenhas destacam cores escuras que combinam com o tema, a violência que marca chão e paredes e a história contada em quadros de história em quadrinhos. Nada do jogo foi copiado.
+- **Gradação noir (`tools/pixelize_stages.py`, `noir()`):** dessatura para azul-aço frio tudo o que não é fonte de luz e aplica um contraste em S suave que mantém o brilho (a primeira versão, com pretos esmagados, escondia o chão e foi descartada). Força por fase em `NOIR`.
+- **Nevasca:** evento `snow` (fases 2 e 5), com flocos finos atrás da rua e flocos grandes na frente da câmera.
+- **Marcas de impacto:** `Effects.splat`, chamado pelo `DamageSystem` em golpes fortes e nocautes de lutadores; somem depois de ~16 s, no máximo 28 ao mesmo tempo.
+- **Vinheta:** textura pré-calculada em `Atmosphere`.
+- **Abertura em quadrinhos:** `UIScene.buildComicIntro` pinta cada quadro uma vez numa textura de canvas própria (recortes do cenário em tom frio, close do herói, legenda) na criação da cena; `playComicIntro` só anima. A primeira versão, com textos e recortes soltos, custava quadros no renderizador por software.
+- **Golpe final no chefe:** faixas de cinema (`StageScene.cinematicBars`) e clarão frio.
+- **Testes:** os testes de onda e de vidas agora caminham até passar do gatilho da primeira onda (`walkTo` em `tests/e2e/helpers.ts`) em vez de segurar a tecla por 1,7 s: a distância percorrida depende do tempo de jogo, que no renderizador por software varia com a carga.
+- **Desempenho:** fase 1 ≈ 53, fase 2 ≈ 56, fase 5 ≈ 58 FPS (Chromium com renderização por software), o mesmo da v0.8.

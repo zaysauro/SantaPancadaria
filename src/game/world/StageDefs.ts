@@ -10,7 +10,7 @@ export interface WaveDef { x: number; spawns: SpawnDef[]; maxActive?: number; la
 export interface PropDef { x: number; z?: number; frame?: string; destructible?: string; wall?: boolean; y?: number; scale?: number; flip?: boolean; alpha?: number }
 export interface ItemDef { x: number; z: number; kind: PickupKind }
 export interface WeaponDef { x: number; z: number; kind: WeaponKind }
-export type StageEvent = 'rain' | 'steam' | 'train' | 'party' | 'alarm' | 'sparks';
+export type StageEvent = 'rain' | 'snow' | 'steam' | 'train' | 'party' | 'alarm' | 'sparks';
 
 export interface StageDef {
   id: number;
@@ -58,7 +58,7 @@ export const STAGES: StageDef[] = [
     boss: { id: 'domneon', triggerX: 4700 },
   },
   {
-    id: 2, name: 'DISTRITO INDUSTRIAL', subtitle: 'Galpões abandonados', theme: 'industrial', track: 'industrial', length: 5800, events: ['steam', 'sparks'],
+    id: 2, name: 'DISTRITO INDUSTRIAL', subtitle: 'Galpões abandonados sob a nevasca', theme: 'industrial', track: 'industrial', length: 5800, events: ['steam', 'sparks', 'snow'],
     waves: [
       w(500, [{ kind: 'capanga', side: 'right' }, { kind: 'armado', side: 'right', delay: 800 }], 3),
       w(1300, [{ kind: 'brutamontes', side: 'right' }, { kind: 'capanga', side: 'left', delay: 600 }, { kind: 'capanga', side: 'left', delay: 1800 }]),
@@ -116,7 +116,7 @@ export const STAGES: StageDef[] = [
     boss: { id: 'mcblitz', triggerX: 4900 },
   },
   {
-    id: 5, name: 'COMPLEXO DO CAOS', subtitle: 'Fortaleza da organização', theme: 'complexo', track: 'fortress', length: 6200, events: ['alarm', 'sparks'],
+    id: 5, name: 'COMPLEXO DO CAOS', subtitle: 'Fortaleza da organização, noite de neve', theme: 'complexo', track: 'fortress', length: 6200, events: ['alarm', 'sparks', 'snow'],
     waves: [
       w(520, [{ kind: 'armado', side: 'right' }, { kind: 'armado', side: 'right', delay: 800 }, { kind: 'atirador', side: 'left', delay: 1600 }]),
       w(1400, [{ kind: 'brutamontes', side: 'right' }, { kind: 'ligeira', side: 'left', delay: 500 }, { kind: 'ligeira', side: 'right', delay: 1300 }, { kind: 'armado', side: 'left', delay: 2400 }]),

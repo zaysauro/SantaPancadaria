@@ -46,6 +46,7 @@ export class DamageSystem {
       this.host.effects.spark(point.x, point.y, attacker.side === 'player' ? attacker.color : 0xffb060, def.heavy ? 1.4 : 1);
       this.host.audio.play('hit');
       if (def.heavy) this.host.effects.shake(0.005, 120);
+      if ((def.heavy || !t.alive) && (t as unknown as { side?: string }).side !== undefined) this.host.effects.splat(t.x, t.z, attacker.facing, !t.alive);
       if (info.hitstop > 0) this.host.effects.hitstop(info.hitstop);
       // impact read: target jitters through the freeze, attacker gets a tiny recoil squash
       const tf = t as unknown as { shakeUntil?: number; squash?: number };

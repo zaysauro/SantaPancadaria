@@ -59,6 +59,30 @@ def grade(rgb: np.ndarray) -> np.ndarray:
     return np.clip(sat + (out - sat) * 1.18, 0, 255)
 
 
+# Noir grade (v0.9): gritty pocket-noir look. Everything that is not a light
+# source is pulled toward a cold, desaturated steel-blue with deep blacks, so
+# the neon and lit windows become the only real colour on screen (selective
+# colour). Strength per stage: the nightlife district keeps the most colour.
+NOIR = {'centro': 0.5, 'industrial': 0.55, 'metro': 0.45, 'entretenimento': 0.32, 'complexo': 0.6}
+
+
+def noir(rgb: np.ndarray, k: float) -> np.ndarray:
+    x = rgb / 255.0
+    mx, mn = x.max(-1, keepdims=True), x.min(-1, keepdims=True)
+    sat = (mx - mn) / np.maximum(mx, 1e-6)
+    light = np.clip((mx - 0.6) / 0.3, 0, 1) * np.clip((sat - 0.3) / 0.3, 0, 1) + np.clip((mx - 0.85) / 0.12, 0, 1)
+    keep = np.clip(light, 0, 1)                                    # light sources keep their colour
+    lum = (x * np.array([0.3, 0.59, 0.11], np.float32)).sum(-1, keepdims=True)
+    cold = lum * np.array([0.86, 0.95, 1.12], np.float32)          # steel-blue monochrome
+    y = x + (cold - x) * k * (1 - keep)
+    # gentle S-curve around the scene's mid tone: shadows a touch deeper,
+    # highlights a touch harder, overall brightness kept (fights must read)
+    l2 = (y * np.array([0.3, 0.59, 0.11], np.float32)).sum(-1, keepdims=True)
+    t = l2 + 0.6 * k * (l2 - 0.28) * (1 - l2) * np.clip(l2 * 4, 0, 1)
+    y = y * (1 - keep) * (t / np.maximum(l2, 1e-4)) + y * keep
+    return np.clip(y * 255, 0, 255)
+
+
 def palette(px: np.ndarray, n: int) -> Image.Image:
     """Median-cut palette where neon (saturated, bright) pixels weigh more, so
     signs and lit windows keep their own colours instead of being averaged away."""
@@ -73,12 +97,13 @@ def palette(px: np.ndarray, n: int) -> Image.Image:
     return Image.fromarray(buf.reshape(side, side, 3)).quantize(colors=n, method=Image.Quantize.MEDIANCUT, dither=Image.Dither.NONE)
 
 
-def pixelize(path: Path, layer: str) -> Image.Image:
+def pixelize(path: Path, layer: str, theme: str = '') -> Image.Image:
     im = Image.open(path).convert('RGBA')
     a = np.asarray(im).astype(np.float32)
     rgb, alpha = a[..., :3], a[..., 3]
     # flatten painterly noise into cel areas (edge-preserving)
     flat = grade(rgb)
+    if theme in NOIR: flat = noir(flat, NOIR[theme] * (0.75 if layer == 'sky' else 1.0))
     # contour lines where luminance jumps hard (wraps horizontally: layers tile)
     lum = flat.mean(-1)
     edge = sobel(lum)
@@ -105,7 +130,7 @@ def main(themes: list[str]):
         if themes and tdir.name not in themes:
             continue
         for p in sorted(q for q in tdir.glob('*.png') if not q.stem.endswith('_base')):
-            out = pixelize(p, p.stem)
+            out = pixelize(p, p.stem, tdir.name)
             if p.stem in ('sky', 'mid'): out = light(out, tdir.name, p.stem)   # baked neon glow
             save_png(out, DST / tdir.name / p.name)
             print(tdir.name, p.name, out.size)
