@@ -117,7 +117,8 @@ export abstract class Fighter implements Hittable {
     const sq = this.squash;
     const jitter = performance.now() < this.shakeUntil ? (Math.random() - 0.5) * 6 : 0;
     this.sprite.setPosition(this.x + jitter, this.z - this.h + 1).setDepth(this.z + (this.side === 'player' ? 0.5 : 0));
-    this.sprite.setScale(this.baseScale * ds * (1 + sq * 0.6), this.baseScale * ds * (1 - sq));
+    // painted sprites: only a hint of squash, so the fighter never visibly changes size
+    this.sprite.setScale(this.baseScale * ds * (1 + sq * 0.15), this.baseScale * ds * (1 - sq * 0.25));
     this.sprite.setFlipX(this.facing < 0);
     const atm = this.scene.builder?.atmos;
     if (atm && this.sprite.visible) {

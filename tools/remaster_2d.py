@@ -61,10 +61,18 @@ MAP = {
         'jab': seq('punch', 0, 1), 'cross': seq('punch', 0, 2), 'heavy': seq('kick', 3, 2), 'kick': seq('kick', 0, 1, 2, 3, 4),
         'special': seq('special', 0, 1, 2), 'charge': seq('kick', 0, 1), 'sweep': seq('kick', 0, 1),
         'swing': seq('punch', 0, 2), 'throw': seq('punch', 0, 2), 'airpunch': seq('jump', 0), 'airkick': seq('kick', 2),
-        'grab': seq('punch', 0), 'knee': seq('kick', 3), 'held': seq('hit', 1), 'hit': seq('hit', 1, 2), 'hit2': seq('hit', 1),
-        'knockdown': seq('hit', 2), 'lying': seq('lying', 1), 'getup': seq('getup', 0), 'dash': seq('walk', 1, 2, 3),
+        'grab': seq('punch', 0), 'knee': seq('kick', 3), 'held': seq('hit', 1), 'hit': seq('hit', 1), 'hit2': seq('hit', 1),
+        'knockdown': seq('hit', 1), 'lying': seq('lying', 1), 'getup': seq('getup', 0), 'dash': seq('walk', 1, 2, 3),
         'victory': seq('victory', 0, 1), 'taunt': seq('victory', 1), 'fx_slash': seq('fx_slash', 0, 1), 'fx_dust': seq('fx_dust', 0),
     },
+}
+# The sheets were drawn at different sizes: Bruno's standing idle is ~16% bigger
+# than his walk/fight drawings and some of Miyuki's poses are too. Measured on the
+# head (cap / face) and on standing height, these bring every drawing to the
+# walk cycle's scale so the fighter keeps one size while changing animation.
+DRAW_SCALE = {
+    'bruno': {'idle': 0.86, 'victory/1': 0.86},
+    'miyuki': {'victory': 0.9, 'jump_start': 0.95, 'special': 0.88},
 }
 # Miyuki frames drawn with jeans: legs come from this guard frame
 LEG_FIX = {'punch/0': 'idle/0', 'punch/1': 'idle/0', 'punch/2': 'idle/2', 'hit/0': 'idle/2'}
@@ -110,18 +118,20 @@ def leg_geometry(hero):
 def fix_legs(frames, geo):
     for tgt, (src, ty, sy, dx) in geo.items():
         t, px = frames[tgt]; s, spx = frames[src]
-        lower = s[sy:]
-        H = ty + lower.shape[0]
+        ov = min(6, sy, ty)                                               # legs start a little higher, under the shirt
+        lower = s[sy - ov:]
+        H = ty - ov + lower.shape[0]
         x0 = int(round(dx))
         left = min(0, x0); right = max(t.shape[1], x0 + s.shape[1])
         W = right - left
         out = np.zeros((H, W, 4), np.float32)
         ox = -left
-        out[ty:, ox + x0:ox + x0 + s.shape[1]] = lower                  # guard legs (shorts + sneakers)
-        up = t[:ty + 4].copy()                                            # body, with the shirt hem over the shorts
-        hem = up[ty:ty + 4]; hem[..., 3] = np.where(hem[..., 3] > 0, hem[..., 3] * np.linspace(1, 0, hem.shape[0])[:, None], 0)
+        out[ty - ov:, ox + x0:ox + x0 + s.shape[1]] = lower                  # guard legs (shorts + sneakers)
+        up = t[:ty + 3].copy()                                            # body, with the shirt hem over the shorts
+        jeans = (up[..., 2] > up[..., 0] + 6) & (up[..., :3].mean(-1) < 115)   # no denim may show above the shorts
+        up[ty - 6:][jeans[ty - 6:], 3] = 0
         a = up[..., 3:4] / 255.0
-        region = out[:ty + 4, ox:ox + t.shape[1]]
+        region = out[:ty + 3, ox:ox + t.shape[1]]
         region[..., :3] = up[..., :3] * a + region[..., :3] * (1 - a)
         region[..., 3] = np.maximum(region[..., 3], up[..., 3])
         frames[tgt] = (out, spx + ox + x0)                                # stand where the guard legs stand
@@ -144,7 +154,18 @@ def remove_checker(a, fx_keep=None):
     lum = rgb.mean(-1)
     mean = sum(_shift(lum, dy, dx) for dy in (-1, 0, 1) for dx in (-1, 0, 1)) / 9
     var = sum((_shift(lum, dy, dx) - mean) ** 2 for dy in (-1, 0, 1) for dx in (-1, 0, 1)) / 9
-    cand = (al > 0) & (((mx - mn < 16) & (var < 90)) | (mx - mn < 11)) & (lum > 60) & (lum < 228)
+    # checker squares are flat; denim highlights and folds of the same grey are textured
+    near = al < 40
+    for _ in range(2): near = near | _shift(near, 1, 0) | _shift(near, -1, 0) | _shift(near, 0, 1) | _shift(near, 0, -1)
+    flat = (var < 45) | near
+    cand = (al > 0) & flat & (((mx - mn < 16) & (var < 90)) | (mx - mn < 11)) & (lum > 60) & (lum < 228)
+    # the dark squares of the checkerboard (~48,42,42): neutral, never bluish (denim) or brown (hair)
+    b_r = rgb[..., 2] - rgb[..., 0]
+    band = al < 40
+    for _ in range(9): band = band | _shift(band, 1, 0) | _shift(band, -1, 0) | _shift(band, 0, 1) | _shift(band, 0, -1)
+    cand |= (al > 0) & band & (var < 160) & (mx - mn < 12) & (b_r < 5) & (lum >= 34) & (lum <= 78)
+    soles = (np.arange(a.shape[0])[:, None] > a.shape[0] * 0.9) & (lum > 140)
+    cand &= ~soles
     gone = al < 40
     passable = cand
     if fx_keep is not None:
@@ -161,6 +182,134 @@ def remove_checker(a, fx_keep=None):
         if not grow.any(): break
         reach |= grow
     a[reach & cand, 3] = 0
+    return a
+
+
+def harden(a):
+    """Hard alpha: the half-transparent fringe of the original cut is grey background."""
+    a[..., 3] = np.where(a[..., 3] < 110, 0, 255)
+    return a
+
+
+def open_mask(a):
+    """Cuts 1px spurs and hairlines left by the cut (morphological opening)."""
+    m = a[..., 3] > 0
+    er = m & _shift(m, 1, 0) & _shift(m, -1, 0) & _shift(m, 0, 1) & _shift(m, 0, -1)
+    di = er | _shift(er, 1, 0) | _shift(er, -1, 0) | _shift(er, 0, 1) | _shift(er, 0, -1)
+    a[m & ~di, 3] = 0
+    return a
+
+
+def fill_holes(a):
+    """Holes punched through light areas (white tee, sneakers) by the original cut:
+    transparent pockets mostly bordered by bright cloth are painted back in from
+    their neighbours. Real gaps (between arm and body) are bordered by skin/hair."""
+    m = a[..., 3] > 0
+    h, w = m.shape
+    lum = a[..., :3].mean(-1)
+    # closing (radius 3) marks pockets the body almost encloses
+    cl = m.copy()
+    for _ in range(3): cl = cl | _shift(cl, 1, 0) | _shift(cl, -1, 0) | _shift(cl, 0, 1) | _shift(cl, 0, -1)
+    for _ in range(3): cl = cl & _shift(cl, 1, 0) & _shift(cl, -1, 0) & _shift(cl, 0, 1) & _shift(cl, 0, -1)
+    # plus fully enclosed holes: transparent pixels the outside flood cannot reach
+    out = np.zeros_like(m); out[0, :] = out[-1, :] = True; out[:, 0] = out[:, -1] = True; out &= ~m
+    for _ in range(400):
+        g = ~m & ~out & (_shift(out, 1, 0) | _shift(out, -1, 0) | _shift(out, 0, 1) | _shift(out, 0, -1))
+        if not g.any(): break
+        out |= g
+    cand = (cl | ~out) & ~m
+    lab = np.zeros((h, w), np.int32); n = 0
+    for y0, x0 in zip(*np.nonzero(cand)):
+        if lab[y0, x0]: continue
+        n += 1; q = deque([(y0, x0)]); lab[y0, x0] = n; pix = []
+        while q:
+            y, x = q.popleft(); pix.append((y, x))
+            for yy, xx in ((y + 1, x), (y - 1, x), (y, x + 1), (y, x - 1)):
+                if 0 <= yy < h and 0 <= xx < w and cand[yy, xx] and not lab[yy, xx]:
+                    lab[yy, xx] = n; q.append((yy, xx))
+        ys = np.array([p[0] for p in pix]); xs = np.array([p[1] for p in pix])
+        ring = np.zeros((h, w), bool)
+        for dy, dx in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+            ring[np.clip(ys + dy, 0, h - 1), np.clip(xs + dx, 0, w - 1)] = True
+        ring &= m
+        if not ring.any() or len(pix) > 400: continue
+        bright = (lum[ring] > 150).mean()
+        enclosed = not out[ys, xs].any()
+        if bright > 0.55 or (enclosed and len(pix) < 120):
+            hole = lab == n
+            for _ in range(40):      # grow colour in from the border
+                if not hole.any(): break
+                acc = np.zeros((h, w, 3), np.float32); cnt = np.zeros((h, w), np.float32)
+                have = a[..., 3] > 0
+                for dy, dx in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+                    nh = _shift(have, dy, dx); acc += _shift(a[..., :3], dy, dx) * nh[..., None]; cnt += nh
+                grow = hole & (cnt > 0)
+                a[grow, :3] = acc[grow] / cnt[grow][:, None]; a[grow, 3] = 255
+                hole &= ~grow
+    return a
+
+
+# drawings whose white tee / sneakers were punched through when the white
+# checker squares were cut away: every pocket the body surrounds gets painted back
+PATCH_FRAMES = {'miyuki': {'hit/1', 'hit/2', 'victory/1'}}
+
+
+# boxes (x0, y0, x1, y1, source-sheet pixels) of a white part the cut erased so
+# much that only its outline is left: painted back in white cloth
+# (target box, source box) in sheet pixels: the right sneaker of the victory pose
+# was erased down to its outline, so the left one is copied into its place
+MANUAL_FILL = {'miyuki': {'victory/1': [((74, 162), (19, 161, 44, 187))]}}
+
+
+def patch_white(a, boxes=()):
+    for (tx, ty), (x0, y0, x1, y1) in boxes:
+        src = a[y0:y1, x0:x1].copy()
+        h_, w_ = src.shape[:2]
+        h_ = min(h_, a.shape[0] - ty); w_ = min(w_, a.shape[1] - tx)
+        dst = a[ty:ty + h_, tx:tx + w_]; sm = src[:h_, :w_, 3] > 0
+        dst[sm] = src[:h_, :w_][sm]
+    m = a[..., 3] > 0
+    h = m.shape[0]
+    left = np.maximum.accumulate(m, 1); right = np.maximum.accumulate(m[:, ::-1], 1)[:, ::-1]
+    up = np.maximum.accumulate(m, 0); down = np.maximum.accumulate(m[::-1], 0)[::-1]
+    rows = np.arange(h)[:, None]
+    torso = (rows > h * 0.22) & (rows < h * 0.6)                 # tee only: the gap between the legs stays open
+    hole = ~m & left & right & up & down & torso
+    # short vertical breaks between tee and shorts (open at the sides)
+    near_up = np.zeros_like(m); near_dn = np.zeros_like(m)
+    for d in range(1, 9):
+        near_up |= _shift(m, d, 0); near_dn |= _shift(m, -d, 0)
+    hole |= ~m & near_up & near_dn & torso & left & right
+    # sneakers: white checker cut out of the shoe leaves a pocket ringed by the dark
+    # shoe outline (the gap between the feet is ringed by skin instead)
+    feet = ~m & (left | right) & up & (rows > h * 0.84)
+    hsv_h, sat, val = _hsv(a[..., :3])
+    skin = m & _hue(hsv_h, 5, 45) & (sat > 0.25) & (val > 0.35)
+    W = m.shape[1]; lab = np.zeros(m.shape, np.int32); n = 0
+    for y0, x0 in zip(*np.nonzero(feet)):
+        if lab[y0, x0]: continue
+        n += 1; q = deque([(y0, x0)]); lab[y0, x0] = n; pix = []
+        while q:
+            y, x = q.popleft(); pix.append((y, x))
+            for yy, xx in ((y + 1, x), (y - 1, x), (y, x + 1), (y, x - 1)):
+                if 0 <= yy < h and 0 <= xx < W and feet[yy, xx] and not lab[yy, xx]:
+                    lab[yy, xx] = n; q.append((yy, xx))
+        comp = lab == n
+        ring = m & (_shift(comp, 1, 0) | _shift(comp, -1, 0) | _shift(comp, 0, 1) | _shift(comp, 0, -1))
+        if ring.any() and skin[ring].mean() < 0.25 and len(pix) < 220:
+            hole |= comp
+    for _ in range(60):
+        if not hole.any(): break
+        have = a[..., 3] > 0
+        acc = np.zeros(a.shape[:2] + (3,), np.float32); cnt = np.zeros(a.shape[:2], np.float32)
+        for dy, dx in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+            nh = _shift(have, dy, dx)
+            nl = (_shift(a[..., :3].mean(-1), dy, dx) > 120) * 4.0  # grow from the cloth, not the dark edges
+            w_ = nh * (0.25 + nl)
+            acc += _shift(a[..., :3], dy, dx) * w_[..., None]; cnt += w_
+        grow = hole & (cnt > 0)
+        a[grow, :3] = acc[grow] / cnt[grow][:, None]; a[grow, 3] = 255
+        hole &= ~grow
     return a
 
 
@@ -292,14 +441,18 @@ SWAPS = {
 def swap(a, lab, cid):
     out = a.copy()
     lum = a[..., :3] @ np.array([0.3, 0.55, 0.15], np.float32)
+    # denim weave and compression noise turn into stains on light cloth: shade it from a smoothed luminance
+    soft = np.asarray(Image.fromarray(np.clip(lum, 0, 255).astype(np.uint8)).filter(ImageFilter.MedianFilter(5)).filter(ImageFilter.GaussianBlur(1.2))).astype(np.float32)
     for reg, col in SWAPS[cid].items():
         if not isinstance(reg, int): continue
         m = lab == reg
         if not m.any(): continue
-        ref = np.median(lum[m]) + 1
-        k = (lum[m] / ref)[:, None]
         tgt = _rgb(col)
-        if tgt.mean() > 170: k = 1 - (1 - k) * 0.55        # light cloth: softer shadows (denim shading would read as stains)
+        light = tgt.mean() > 170
+        L = soft if light else lum
+        ref = np.median(L[m]) + 1
+        k = (L[m] / ref)[:, None]
+        if light: k = 1 - (1 - k) * 0.5                     # light cloth: softer shadows
         rgb = tgt * np.minimum(k, 1) + (255 - tgt) * np.clip(k - 1, 0, 1) * 0.6   # shade down, highlight toward white
         out[m, :3] = np.clip(rgb * 0.88 + a[m, :3] * 0.12 * (tgt.mean() / 128), 0, 255)
     if 4 in SWAPS[cid]:
@@ -371,16 +524,20 @@ def clean_hero(base, geo):
     if base not in CLEAN:
         frames = load(base)
         if base == 'miyuki': fix_legs(frames, geo)
-        CLEAN[base] = {k: (remove_debris(remove_checker(a.copy(), FX_FRAMES[base].get(k))), px) for k, (a, px) in frames.items()}
+        CLEAN[base] = {}
+        for k, (a, px) in frames.items():
+            a = fill_holes(remove_debris(open_mask(remove_checker(harden(a.copy()), FX_FRAMES[base].get(k)))))
+            if k in PATCH_FRAMES.get(base, ()): a = patch_white(a, MANUAL_FILL.get(base, {}).get(k, ()))
+            CLEAN[base][k] = (a, px)
     return CLEAN[base]
 
 
 def remaster(cid, geo):
     base = BASE[cid]
     frames = clean_hero(base, geo)
-    s = SCALE[cid]
     done = {}
     for key, (a, px) in frames.items():
+        s = SCALE[cid] * DRAW_SCALE[base].get(key, DRAW_SCALE[base].get(key.split('/')[0], 1))
         if cid != base: a = swap(a, regions(a, base), cid)
         a = outline(resample(enhance(a.copy()), s))
         done[key] = (Image.fromarray(a.astype(np.uint8), 'RGBA'), px * s + 1)

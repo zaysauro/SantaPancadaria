@@ -160,3 +160,10 @@ Pedido: tirar as logos genéricas com texto nas placas, trocar os carros por mod
 - **Primeiro plano:** silhuetas pretas substituídas por objetos com sombreamento em faixas, destaque superior e luz de recorte na cor da fase.
 - Pipeline: `node tools/baker/bake.mjs props && python3 tools/pack_props.py`, `python3 tools/detail_floors.py && python3 tools/pixelize_stages.py`.
 
+## 13. v0.7.1 — polimento dos personagens (05/12/2026)
+
+- **Tamanho estável:** escala por desenho (`DRAW_SCALE`) medida na cabeça e na altura em pé; idle/vitória do Bruno ×0,86, vitória ×0,9, início de pulo ×0,95 e especial ×0,88 da Miyuki. Squash & stretch reduzido para 15%/25% do valor anterior.
+- **Sem sobra de recorte:** alfa duro, remoção das casas escuras do xadrez (neutras, nunca azuladas nem castanhas) numa faixa junto à borda, abertura morfológica contra fiapos; candidatos precisam ser lisos como o xadrez, então realces do jeans e solas brancas ficam.
+- **Miyuki sem "calça":** as manchas escuras atrás da coxa nos chutes eram fundo; foram removidas. Os quadros de soco com jeans recebem as pernas de short com sobreposição (sem vão na cintura). Buracos na camiseta/tênis (vitória, golpe sofrido) são repintados; o tênis direito apagado da pose de vitória é copiado do esquerdo; o quadro de dano muito danificado (`hit/2`) saiu de uso.
+- **Inimigos:** herdam os quadros limpos; calças claras sem manchas de jeans.
+
