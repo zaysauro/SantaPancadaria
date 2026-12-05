@@ -40,14 +40,53 @@ function depthShot(scene, cam, w, h, near, range) {
   return dRenderer.domElement.toDataURL('image/png');
 }
 
-/** Swaps any non-toon material (glass, printed signs) for a banded toon one. */
-function toonify(obj) {
+// Street wear for props: grime pooled near the ground, blotches, rain streaks
+// running down, a lighter dusty top and small chipped spots. Done in world
+// space so every prop of a scene is weathered the same way, and so the pixel
+// reduction keeps a painted, used look instead of flat plastic colours.
+const WEAR_GLSL = `
+varying vec3 vWP;
+float h3(vec3 p){ p = fract(p * 0.3183099 + 0.1); p *= 17.0; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
+float n3(vec3 x){ vec3 i = floor(x), f = fract(x); f = f * f * (3.0 - 2.0 * f);
+  return mix(mix(mix(h3(i), h3(i + vec3(1,0,0)), f.x), mix(h3(i + vec3(0,1,0)), h3(i + vec3(1,1,0)), f.x), f.y),
+             mix(mix(h3(i + vec3(0,0,1)), h3(i + vec3(1,0,1)), f.x), mix(h3(i + vec3(0,1,1)), h3(i + vec3(1,1,1)), f.x), f.y), f.z); }
+float fbm(vec3 p){ return n3(p) * 0.55 + n3(p * 2.1) * 0.28 + n3(p * 4.3) * 0.17; }
+uniform float uWear;
+`;
+function weather(obj, wear = 1) {
   obj.traverse(o => {
-    if (!o.isMesh || o.material.isMeshToonMaterial) return;
-    const m = o.material;
-    const t = new THREE.MeshToonMaterial({ color: m.color ?? new THREE.Color('#fff'), map: m.map ?? null, transparent: m.transparent, opacity: m.opacity, alphaTest: m.alphaTest, side: m.side });
-    if (m.emissive) { t.emissive = m.emissive; t.emissiveIntensity = m.emissiveIntensity; t.emissiveMap = m.emissiveMap ?? null; }
-    o.material = t;
+    if (!o.isMesh) return;
+    const src = o.material;
+    const glow = src.emissive && src.emissiveIntensity > 0.3 && (src.emissive.r + src.emissive.g + src.emissive.b) > 0.1;
+    const m = new THREE.MeshStandardMaterial({
+      color: src.color ?? new THREE.Color('#fff'), map: src.map ?? null,
+      roughness: Math.max(0.35, src.roughness ?? 0.6), metalness: Math.min(0.25, (src.metalness ?? 0) * 0.35),
+      transparent: src.transparent, opacity: src.opacity, alphaTest: src.alphaTest, side: src.side,
+    });
+    if (src.emissive) { m.emissive = src.emissive; m.emissiveIntensity = src.emissiveIntensity; m.emissiveMap = src.emissiveMap ?? null; }
+    const k = glow || src.transparent ? 0.15 * wear : wear;
+    m.onBeforeCompile = sh => {
+      sh.uniforms.uWear = { value: k };
+      sh.vertexShader = 'varying vec3 vWP;\n' + sh.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\nvWP = (modelMatrix * vec4(transformed, 1.0)).xyz;');
+      sh.fragmentShader = WEAR_GLSL + sh.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
+        {
+          vec3 c = diffuseColor.rgb;
+          float lum = dot(c, vec3(0.299, 0.587, 0.114));
+          vec3 grimeCol = vec3(0.16, 0.12, 0.10);
+          float blot = smoothstep(0.42, 0.78, fbm(vWP * 0.045));
+          float low = 1.0 - smoothstep(0.0, 42.0, vWP.y);                      // dirt splashed up from the street
+          float streak = smoothstep(0.55, 0.85, n3(vec3(vWP.x * 0.22, vWP.y * 0.012, vWP.z * 0.22))) * smoothstep(8.0, 70.0, vWP.y);
+          float g = clamp(blot * 0.32 + low * 0.5 + streak * 0.28, 0.0, 0.75) * uWear;
+          c = mix(c, c * 0.45 + grimeCol * 0.35, g);
+          float grain = (fbm(vWP * 0.6) - 0.5) * 0.16 * uWear;                  // painted texture, not plastic
+          c *= 1.0 + grain;
+          float chip = step(0.86, n3(vWP * 0.35)) * step(0.35, lum) * uWear;     // chipped paint on light colours
+          c = mix(c, c * 0.55 + vec3(0.05), chip * 0.6);
+          diffuseColor.rgb = c;
+        }`);
+    };
+    o.material = m;
+    o.castShadow = o.receiveShadow = !src.transparent;
   });
 }
 
@@ -126,13 +165,17 @@ async function bake(id, only) {
 }
 
 /** Bakes street props at the in-game scale (0.72 px/cm) x SS. */
+const WEAR = { sign_exit: 0, lamp_round: 0.5, camera: 0.5, table: 0.5, chair: 0.5 };
 async function bakeProps(only) {
+  renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   const PX = 0.72 * SS, out = {};
   for (const [name, make] of Object.entries(PROPS)) {
     if (only && !only.includes(name)) continue;
     const obj = make();
-    toonify(obj);
+    weather(obj, WEAR[name] ?? 1);
     const scene = makeScene(300);
+    const key = scene.children.find(c => c.isDirectionalLight && c.castShadow);
+    if (key) { Object.assign(key.shadow.camera, { left: -520, right: 520, top: 520, bottom: -120 }); key.shadow.camera.updateProjectionMatrix(); key.shadow.bias = -0.0004; key.shadow.normalBias = 0.6; key.shadow.radius = 3; }
     const holder = new THREE.Object3D(); holder.rotation.y = THREE.MathUtils.degToRad(-16); holder.add(obj); scene.add(holder);
     holder.updateMatrixWorld(true);
     const b = new THREE.Box3().setFromObject(holder);
@@ -152,6 +195,7 @@ async function bakeProps(only) {
     const ext = Math.max(size.x, size.y, size.z) * 1.5;
     out[name] = { url, durl: depthShot(scene, cam, w, h, 2000 - ext, ext * 2), drange: ext * 2, pivot: [(pv.x * 0.5 + 0.5) * w, (1 - (pv.y * 0.5 + 0.5)) * h] };
   }
+  renderer.shadowMap.enabled = false;
   return out;
 }
 

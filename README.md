@@ -115,6 +115,8 @@ python3 tools/ai_props.py && python3 tools/ai_props_atlas.py
 
 O jogo desenha três camadas por fase: `sky` (céu + skyline, rola a 25%), `mid` (fachadas com alpha, rola a 100%, base na borda da calçada) e `floor` (faixa do chão). Os geradores procedurais antigos (`build_world_art.py`, `build_stage_art.py`) continuam no repositório como fonte dos guias e dos itens.
 
+**Objetos e chão com acabamento pintado (v0.7).** Os objetos 3D deixaram o sombreamento toon chapado: `tools/baker/main.js` aplica um desgaste procedural no espaço do mundo (sujeira junto ao chão, manchas, escorridos de chuva, granulação de tinta e lascas) e sombras suaves de contato; contêineres ganharam colunas, cantoneiras e travas de porta, a caixa de som tela e quinas metálicas, a máquina faixa de perigo, parafusos e exaustor, os caixotes tábuas, e a máquina de venda mostra latas atrás do vidro. `python3 tools/detail_floors.py` pinta o chão de cada fase (granulação do asfalto, remendos, rachaduras, óleo, bueiros, grelhas, faixa de pista apagada, faixa de perigo, piso tátil do metrô, juntas de laje e brilho molhado tingido pelo neon) partindo de `floor_base.png`, e as silhuetas do primeiro plano passaram de blocos pretos a objetos sombreados com luz de recorte colorida.
+
 ## Pesquisa de referência
 
 Durante a refatoração foram analisados, como referência técnica (sem copiar código ou assets): OpenBOR (caixas de ataque com faixa de profundidade), Quiver "Downtown Beatdown" (MIT; máquina de estados de ações e IA, bloqueio de áreas), Sidewalk Kings (sem licença publicada — apenas leitura; modelo x/profundidade/altura, vagas de ataque, janelas de cancelamento) e BATMAN: Streets of Gotham (MIT; organização Phaser + Vite). Veja `docs/RELATORIO_ENTREGA.md`.

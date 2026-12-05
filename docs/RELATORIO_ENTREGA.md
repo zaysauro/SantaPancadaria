@@ -152,3 +152,11 @@ Pedido: tirar as logos genéricas com texto nas placas, trocar os carros por mod
 
   Os chefes mostram um balão com as falas do projeto original ao entrar e ao provocar.
 - **Testes**: 29/29 passando, capturas atualizadas.
+
+## 12. v0.7 — arte dos objetos e dos fundos (05/12/2026)
+
+- **Objetos em cena:** bake com material padrão + desgaste procedural (sujeira no rodapé, manchas, escorridos, granulação, lascas) e sombras suaves; mais detalhe em contêineres, caixa de som, máquina industrial, caixotes, caçamba e máquina de venda. Placas brancas vazias removidas.
+- **Chão:** novo `tools/detail_floors.py` (idempotente, parte de `floor_base.png`) com textura, remendos, rachaduras, manchas de óleo, bueiros/grelhas e elementos por fase, além de reflexo molhado colorido.
+- **Primeiro plano:** silhuetas pretas substituídas por objetos com sombreamento em faixas, destaque superior e luz de recorte na cor da fase.
+- Pipeline: `node tools/baker/bake.mjs props && python3 tools/pack_props.py`, `python3 tools/detail_floors.py && python3 tools/pixelize_stages.py`.
+

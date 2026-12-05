@@ -27,6 +27,33 @@ function fenceTex() {
   return t;
 }
 
+function planksTex(base = '#a8743c') {
+  const c = document.createElement('canvas'); c.width = c.height = 128;
+  const g = c.getContext('2d');
+  g.fillStyle = base; g.fillRect(0, 0, 128, 128);
+  let s = 7; const r = () => { s = (s * 16807) % 2147483647; return s / 2147483647; };
+  for (let y = 0; y < 128; y += 32) {
+    g.fillStyle = `rgba(0,0,0,${0.05 + r() * 0.12})`; g.fillRect(0, y, 128, 32);
+    for (let i = 0; i < 14; i++) { g.fillStyle = `rgba(60,30,10,${0.12 + r() * 0.15})`; g.fillRect(0, y + 3 + r() * 26, 128, 1); }
+    g.fillStyle = 'rgba(30,14,4,0.75)'; g.fillRect(0, y, 128, 3);
+    g.fillStyle = 'rgba(40,20,6,0.8)'; for (const x of [10, 118]) { g.beginPath(); g.arc(x, y + 16, 2.2, 0, 7); g.fill(); }
+  }
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
+}
+function grilleTex() {
+  const c = document.createElement('canvas'); c.width = c.height = 64;
+  const g = c.getContext('2d'); g.fillStyle = '#26262c'; g.fillRect(0, 0, 64, 64);
+  g.fillStyle = '#0a0a0c'; for (let y = 2; y < 64; y += 5) for (let x = (y % 10 ? 2 : 4.5); x < 64; x += 5) { g.beginPath(); g.arc(x, y, 1.6, 0, 7); g.fill(); }
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(3, 5); return t;
+}
+function hazardTex() {
+  const c = document.createElement('canvas'); c.width = 128; c.height = 32;
+  const g = c.getContext('2d'); g.fillStyle = '#f2c21b'; g.fillRect(0, 0, 128, 32);
+  g.fillStyle = '#16161a'; for (let x = -32; x < 160; x += 32) { g.beginPath(); g.moveTo(x, 32); g.lineTo(x + 16, 32); g.lineTo(x + 48, 0); g.lineTo(x + 32, 0); g.fill(); }
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = THREE.RepeatWrapping; t.repeat.set(3, 1); return t;
+}
+const tex = (map, rough = 0.7) => new THREE.MeshStandardMaterial({ map, roughness: rough });
+
 function wheel(parent, x, z, r = 30, w = 20) {
   mesh(cyl(r, r, w, 28), mat('#141416', 'leather', { rough: 0.8 }), parent, [x, r, z], [1, 1, 1], [Math.PI / 2, 0, 0]);
   mesh(cyl(r * 0.55, r * 0.55, w + 1, 18), metal('#b8bcc4', 0.3), parent, [x, r, z], [1, 1, 1], [Math.PI / 2, 0, 0]);
@@ -132,7 +159,7 @@ function exitTex() {
 
 function crate(size) {
   const o = new THREE.Object3D();
-  const wood = mat('#a8743c', 'canvas'), dark = mat('#7a5226', 'canvas');
+  const wood = tex(planksTex()), dark = mat('#6e4820', 'canvas');
   mesh(rbox(size, size, size, 2), wood, o, [0, size / 2, 0]);
   const t = size * 0.12;
   for (const y of [t / 2, size - t / 2]) for (const z of [-1, 1]) mesh(box(size + 1, t, t), dark, o, [0, y, z * (size / 2 - t / 2 + 0.6)]);
@@ -188,8 +215,9 @@ export const PROPS = {
   vending: () => {
     const o = new THREE.Object3D();
     mesh(rbox(96, 186, 78, 4), mat('#c22a38', 'leather', { rough: 0.35 }), o, [0, 93, 0]);
-    mesh(box(62, 120, 2), glow('#d8ecff', 0.45), o, [-10, 112, 39.5]);
-    for (let r = 0; r < 4; r++) for (let c = 0; c < 4; c++) mesh(cyl(4, 4, 14, 10), glow(['#ff4040', '#40c0ff', '#ffd040', '#60ff80'][(r + c) % 4], 0.8), o, [-30 + c * 14, 70 + r * 28, 36]);
+    mesh(box(62, 120, 2), glow('#2a3850', 0.5), o, [-10, 112, 38.5]);
+    for (let r = 0; r < 4; r++) { mesh(box(60, 2, 6), metal('#9aa4b0', 0.3), o, [-10, 62 + r * 28, 40]); for (let c = 0; c < 4; c++) mesh(cyl(4.5, 4.5, 14, 10), glow(['#ff4040', '#40c0ff', '#ffd040', '#60ff80'][(r + c) % 4], 0.35), o, [-31 + c * 14, 70 + r * 28, 41]); }
+    mesh(box(64, 122, 1), glass('#cfe6ff', 0.12), o, [-10, 112, 45]);
     mesh(box(16, 50, 2), mat('#1a1a1e', 'leather'), o, [34, 120, 39.5]);
     mesh(box(70, 16, 3), mat('#111', 'leather'), o, [-10, 24, 39.5]);
     mesh(box(96, 20, 2), glow('#ffffff', 1.4), o, [0, 178, 39.5]);
@@ -220,7 +248,10 @@ export const PROPS = {
   },
   speaker: () => {
     const o = new THREE.Object3D();
-    mesh(rbox(92, 168, 62, 4), mat('#18181c', 'leather', { rough: 0.6 }), o, [0, 84, 0]);
+    mesh(rbox(92, 168, 62, 4), mat('#1e1e24', 'leather', { rough: 0.6 }), o, [0, 84, 0]);
+    mesh(box(84, 160, 1), tex(grilleTex()), o, [0, 84, 31.2]);
+    for (const x of [-44, 44]) for (const y of [4, 164]) mesh(rbox(12, 12, 66, 3), metal('#8a8c94', 0.3), o, [x, y, 0]);
+    mesh(rbox(30, 6, 8, 3), metal('#555'), o, [0, 168, 0]);
     for (const [y, r] of [[118, 30], [48, 30]]) {
       mesh(cyl(r, r, 3, 32), mat('#0a0a0c', 'knit'), o, [0, y, 31], [1, 1, 1], [Math.PI / 2, 0, 0]);
       mesh(new THREE.TorusGeometry(r, 2.4, 8, 32), glow('#ff3fa4', 1.6), o, [0, y, 32]);
@@ -260,6 +291,11 @@ export const PROPS = {
     for (const [x, y, c] of [[24, 96, '#ffb020'], [40, 96, '#ffb020'], [24, 80, '#ff3030'], [40, 80, '#30ff80']]) mesh(cyl(4, 4, 3, 12), glow(c, 2), o, [x, y, 46], [1, 1, 1], [Math.PI / 2, 0, 0]);
     for (let i = 0; i < 6; i++) mesh(box(3, 50, 2), metal('#3a444c'), o, [10 + i * 10, 52, 45.5]);
     mesh(cyl(9, 9, 60, 14), metal('#8a7a60'), o, [56, 150, -20]);
+    mesh(box(152, 12, 1), tex(hazardTex(), 0.6), o, [0, 16, 45.6]);
+    for (const x of [-70, 70]) for (const y of [20, 118]) mesh(cyl(2.4, 2.4, 3, 8), metal('#c8c8c8', 0.3), o, [x, y, 46], [1, 1, 1], [Math.PI / 2, 0, 0]);
+    mesh(new THREE.TorusGeometry(16, 6, 10, 18, Math.PI / 2), metal('#8a7a60'), o, [40, 128, -20], [1, 1, 1], [0, 0, 0]);
+    mesh(rbox(40, 24, 30, 3), metal('#3a4048', 0.4), o, [-50, 136, -10]);
+    for (let i = 0; i < 4; i++) mesh(box(34, 2, 1), mat('#0a0c0e', 'leather'), o, [-50, 130 + i * 4, 5.5]);
     return o;
   },
   sign_exit: () => {
@@ -290,7 +326,8 @@ export const PROPS = {
     mesh(rbox(196, 6, 106, 2), metal('#1e4a2c'), o, [0, 116, -6], [1, 1, 1], [D(-8), 0, 0]);
     for (let i = 0; i < 5; i++) mesh(box(4, 90, 2), metal('#245a36'), o, [-80 + i * 40, 62, 51]);
     for (const x of [-80, 80]) wheel(o, x, 40, 9, 6);
-    mesh(box(150, 22, 2), mat('#e8e0c0', 'canvas'), o, [0, 80, 51.5]);
+    for (const x of [-96, 96]) mesh(box(6, 20, 40), metal('#1e4a2c'), o, [x, 90, 0]);
+    for (const x of [-60, 60]) mesh(new THREE.TorusGeometry(8, 1.6, 6, 12, Math.PI), metal('#999', 0.3), o, [x, 112, 52]);
     return o;
   },
   lamp_post: () => {
@@ -344,7 +381,10 @@ export const PROPS = {
     mesh(box(300, 250, 230), m, o, [0, 125, 0]);
     for (let i = 0; i < 26; i++) mesh(box(5, 236, 3), m, o, [-140 + i * 11.2, 125, 116]);
     for (const y of [4, 246]) mesh(box(304, 8, 236), metal('#2a2a2a', 0.5), o, [0, y, 0]);
-    mesh(box(120, 50, 2), mat('#f0f0f0', 'canvas'), o, [-60, 200, 118]);
+    for (const x of [-148, 148]) for (const z of [-113, 113]) mesh(box(10, 250, 10), metal('#2e2a28', 0.5), o, [x, 125, z]);
+    for (const x of [-148, 148]) for (const y of [8, 242]) for (const z of [-113, 113]) mesh(box(14, 14, 14), metal('#1c1a18', 0.5), o, [x, y, z]);
+    for (const z of [-60, -20, 20, 60]) { mesh(cyl(2.2, 2.2, 236, 8), metal('#4a4642', 0.4), o, [-153, 125, z]); for (const y of [80, 170]) mesh(box(4, 8, 10), metal('#4a4642'), o, [-155, y, z]); }
+    mesh(box(90, 34, 1.5), mat('#2a2622', 'canvas'), o, [90, 214, 117.5]);
     return o;
   },
   forklift: () => {

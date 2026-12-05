@@ -140,36 +140,75 @@ export class Atmosphere {
     const W = 1800, H = 230;
     const { t, g } = this.canvas(key, W, H);
     g.imageSmoothingEnabled = false;
-    const dark = '#07050c', mid = '#120e1a';
-    const rect = (x: number, y: number, w: number, h: number, c = dark) => { g.fillStyle = c; g.fillRect(x, y, w, h); };
-    const rim = (x: number, y: number, h: number, col: string) => { g.fillStyle = col; g.globalAlpha = 0.7; g.fillRect(x, y, 2, h); g.globalAlpha = 1; };
+    // Near-camera props painted like the 16-bit backgrounds: banded shading
+    // (dark core, mid tone, coloured rim light on the side facing the neon),
+    // a 1px top highlight and some grit, instead of flat black cut-outs.
+    let seed = 99;
+    const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
+    const hex = (c: string, k: number) => {
+      const n = parseInt(c.slice(1), 16);
+      const f = (v: number) => Math.max(0, Math.min(255, Math.round(v * k)));
+      return `rgb(${f(n >> 16)},${f((n >> 8) & 255)},${f(n & 255)})`;
+    };
+    const rim = { centro: '#ff6ad0', industrial: '#ff9a4a', metro: '#7cc4ff', entretenimento: '#ff4ad0', complexo: '#ff4a40' }[theme];
+    /** Vertical solid lit from the right: 4 bands + rim + grit. */
+    const solid = (x: number, y: number, w: number, h: number, base: string) => {
+      const bands = [0.55, 0.8, 1, 0.85];
+      const bw = w / bands.length;
+      bands.forEach((k, i) => { g.fillStyle = hex(base, k); g.fillRect(Math.round(x + i * bw), y, Math.ceil(bw), h); });
+      g.fillStyle = rim; g.globalAlpha = 0.85; g.fillRect(x + w - 2, y, 2, h);
+      g.globalAlpha = 0.35; g.fillRect(x + w - 4, y, 2, h);
+      g.globalAlpha = 1; g.fillStyle = hex(base, 1.5); g.fillRect(x, y, w, 1);
+      g.fillStyle = 'rgba(0,0,0,0.35)';
+      for (let i = 0; i < (w * h) / 60; i++) g.fillRect(Math.round(x + rnd() * w), Math.round(y + rnd() * h), 1, 1);
+      g.fillStyle = '#05030a'; g.fillRect(x - 1, y, 1, h);
+    };
+    const disc = (cx: number, cy: number, rx: number, ry: number, base: string) => {
+      for (const [k, dx, s] of [[0.6, 0, 1], [0.85, rx * 0.12, 0.8], [1.05, rx * 0.25, 0.45]] as const) {
+        g.fillStyle = hex(base, k); g.beginPath(); g.ellipse(cx + dx, cy, rx * s, ry * s, 0, 0, Math.PI * 2); g.fill();
+      }
+      g.strokeStyle = rim; g.globalAlpha = 0.8; g.lineWidth = 2;
+      g.beginPath(); g.ellipse(cx, cy, rx, ry, 0, -Math.PI * 0.45, Math.PI * 0.35); g.stroke(); g.globalAlpha = 1;
+    };
     if (theme === 'centro') {
-      // lamp pole, parking meter, low railing
-      rect(240, 0, 26, H); rim(262, 0, H, '#ff6ad0'); rect(226, 196, 54, 34);
-      rect(820, 120, 12, 110); g.fillStyle = dark; g.beginPath(); g.ellipse(826, 118, 20, 26, 0, 0, Math.PI * 2); g.fill(); rim(830, 100, 120, '#5ae6ff');
-      for (let x = 1260; x < 1640; x += 46) rect(x, 150, 9, 80); rect(1250, 150, 400, 10); rect(1250, 190, 400, 8); rim(1250, 150, 4, '#ff6ad0');
+      // lamp pole with base and band, parking meter, low railing
+      solid(244, 0, 18, H, '#2a2236'); solid(234, 196, 38, 34, '#2a2236'); solid(240, 80, 26, 8, '#3a3048');
+      solid(822, 140, 8, 90, '#2a2a34'); disc(826, 122, 14, 20, '#3a3a46');
+      g.fillStyle = '#5ae6ff'; g.globalAlpha = 0.7; g.fillRect(822, 112, 8, 6); g.globalAlpha = 1;
+      for (let x = 1260; x < 1640; x += 46) solid(x, 156, 8, 74, '#30283c');
+      solid(1250, 150, 400, 7, '#3a3046'); solid(1250, 192, 400, 6, '#3a3046');
     } else if (theme === 'industrial') {
-      rect(180, 0, 44, H, mid); rect(170, 40, 64, 14); rect(170, 150, 64, 14); rim(220, 0, H, '#ff9a4a');
-      g.strokeStyle = dark; g.lineWidth = 3;
+      solid(190, 0, 26, H, '#3a2a20');
+      for (const y of [40, 150]) solid(182, y, 42, 10, '#4a3626');
+      g.strokeStyle = '#2a2420'; g.lineWidth = 2; g.globalAlpha = 0.85;
       for (let x = 760; x < 1240; x += 18) { g.beginPath(); g.moveTo(x, 90); g.lineTo(x + 40, H); g.stroke(); g.beginPath(); g.moveTo(x + 40, 90); g.lineTo(x, H); g.stroke(); }
-      rect(750, 82, 10, H); rect(1240, 82, 10, H); rect(750, 82, 500, 6);
-      g.fillStyle = dark; g.beginPath(); g.ellipse(1560, 200, 70, 40, 0, 0, Math.PI * 2); g.fill(); rect(1490, 120, 140, 80);
+      g.globalAlpha = 1;
+      solid(750, 82, 8, H, '#3a3430'); solid(1242, 82, 8, H, '#3a3430'); solid(750, 82, 500, 5, '#4a4440');
+      // cable spool
+      solid(1500, 150, 120, 80, '#4a3020'); disc(1560, 148, 70, 18, '#5a3a24');
+      g.fillStyle = '#1a1210'; g.beginPath(); g.ellipse(1560, 148, 16, 5, 0, 0, Math.PI * 2); g.fill();
     } else if (theme === 'metro') {
-      rect(300, 0, 70, H, mid); rim(366, 0, H, '#7cc4ff'); rect(290, 0, 90, 18);
-      rect(1200, 0, 70, H, mid); rim(1266, 0, H, '#7cc4ff'); rect(1190, 0, 90, 18);
+      for (const x of [300, 1200]) {
+        solid(x, 0, 62, H, '#3a4656');
+        g.fillStyle = 'rgba(0,0,0,0.3)';
+        for (let y = 8; y < H; y += 14) g.fillRect(x, y, 60, 1);
+        solid(x, 120, 62, 10, '#2a64c8'); solid(x - 8, 0, 78, 16, '#2a303a');
+      }
     } else if (theme === 'entretenimento') {
-      for (const x of [200, 330]) { rect(x, 120, 12, 110); g.fillStyle = dark; g.beginPath(); g.arc(x + 6, 118, 10, 0, Math.PI * 2); g.fill(); }
-      g.strokeStyle = '#3a0c2a'; g.lineWidth = 7; g.beginPath(); g.moveTo(206, 136); g.quadraticCurveTo(270, 176, 336, 136); g.stroke();
-      rect(980, 20, 18, H); rim(994, 20, H, '#ff4ad0');
-      g.fillStyle = dark; g.beginPath(); g.ellipse(1500, 150, 90, 26, 0, 0, Math.PI * 2); g.fill(); rect(1490, 150, 20, 80);
+      // velvet-rope stanchions and a club sign pole
+      for (const x of [200, 330]) { solid(x, 124, 10, 100, '#8a6a2a'); disc(x + 5, 122, 8, 8, '#b08a3a'); solid(x - 8, 222, 26, 8, '#6a5020'); }
+      g.strokeStyle = '#7a1050'; g.lineWidth = 7; g.beginPath(); g.moveTo(206, 136); g.quadraticCurveTo(270, 176, 336, 136); g.stroke();
+      g.strokeStyle = '#c03080'; g.lineWidth = 2; g.beginPath(); g.moveTo(206, 134); g.quadraticCurveTo(270, 172, 336, 134); g.stroke();
+      solid(982, 20, 14, H, '#2e2236');
     } else {
-      // complexo: striped barrier and a razor-wire post
-      rect(260, 140, 360, 50); g.fillStyle = '#2a1408';
-      for (let x = 270; x < 610; x += 60) { g.beginPath(); g.moveTo(x, 140); g.lineTo(x + 30, 140); g.lineTo(x + 10, 190); g.lineTo(x - 20, 190); g.fill(); }
-      rect(290, 190, 20, 40); rect(570, 190, 20, 40);
-      rect(1300, 0, 20, H); g.strokeStyle = dark; g.lineWidth = 3;
+      // complexo: striped concrete barrier and a razor-wire post
+      solid(260, 140, 360, 50, '#5a5a5e');
+      g.fillStyle = '#b02a20';
+      for (let x = 270; x < 610; x += 60) { g.beginPath(); g.moveTo(x, 141); g.lineTo(x + 30, 141); g.lineTo(x + 10, 189); g.lineTo(x - 20, 189); g.fill(); }
+      g.fillStyle = 'rgba(0,0,0,0.35)'; g.fillRect(260, 176, 360, 14);
+      solid(290, 190, 20, 40, '#3a3a3e'); solid(570, 190, 20, 40, '#3a3a3e');
+      solid(1302, 0, 16, H, '#3a3036'); g.strokeStyle = '#8a8a90'; g.lineWidth = 1.5;
       for (let i = 0; i < 6; i++) { g.beginPath(); g.arc(1310, 40 + i * 12, 30, 0, Math.PI * 2); g.stroke(); }
-      rim(1316, 0, H, '#ff4a40');
     }
     t.setFilter(Phaser.Textures.FilterMode.NEAREST);
     t.refresh();

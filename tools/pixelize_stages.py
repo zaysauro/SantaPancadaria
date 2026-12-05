@@ -101,7 +101,7 @@ def main(themes: list[str]):
     for tdir in sorted(SRC.iterdir()):
         if themes and tdir.name not in themes:
             continue
-        for p in sorted(tdir.glob('*.png')):
+        for p in sorted(q for q in tdir.glob('*.png') if not q.stem.endswith('_base')):
             out = pixelize(p, p.stem)
             save_png(out, DST / tdir.name / p.name)
             print(tdir.name, p.name, out.size)
