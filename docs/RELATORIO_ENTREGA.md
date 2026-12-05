@@ -113,3 +113,17 @@ Pedido: deixar os personagens 3D parecidos com os personagens 2D originais e ref
 - **Cenários**: as cinco fases passaram por `tools/pixelize_stages.py` (paleta limitada, dither ordenado, linhas nas bordas fortes, gradação roxo/quente). As pinturas originais ficam em `art/stages_hd/`. O primeiro plano da camada de atmosfera agora tem silhuetas nítidas em vez de desfocadas, e o reflexo do chão ficou mais definido.
 - **Escalas**: `CHAR_SCALE = 1`; inimigos e chefes com escala 1 (os chefes grandes são renderizados maiores no baker). Menus e telas de resultado foram reajustados.
 - **Testes**: 29/29 passando (`PW_CHROMIUM=/opt/pw-browsers/chromium npx playwright test`), capturas atualizadas em `art/screenshots/`.
+
+## 10. v0.5 — volta aos personagens 2D originais, remasterizados (05/12/2026)
+
+Pedido: voltar os personagens para o visual original e só melhorar os gráficos deles.
+
+- **Heróis**: Bruno e Miyuki usam de novo os desenhos 2D das folhas de referência. Uma ferramenta nova (`tools/remaster_2d.py`) parte dos atlases originais (guardados em `art/sprites_2d_src/`) e faz o seguinte:
+  - remove o xadrez de fundo que sobrava, inclusive dentro dos efeitos de chute e de choque;
+  - apaga pixels soltos e limpa o ruído de compressão;
+  - reforça um pouco o contraste e a cor, e adiciona contorno fino;
+  - redimensiona para o tamanho exato de tela, com nitidez.
+- **Quadros com defeito corrigidos**: os socos e o dano da Miyuki estavam com calça jeans (recorte errado da folha). Agora usam as pernas de short e tênis da pose de guarda dela. A corrida dela, que tinha os mesmos jeans, passou a usar os quadros da caminhada em velocidade maior. O quadro da caminhada do Bruno com as pernas da Miyuki foi retirado.
+- **Inimigos e chefes**: voltaram a ser trocas de paleta dos heróis, como era originalmente, mas refeitas com regiões suavizadas e cores que preservam o sombreamento. Os efeitos de golpe mantêm suas cores.
+- **Jogo**: personagens desenhados 1:1 com filtro suave. Cenários e objetos continuam com o reskin 16-bit da v0.4.
+- **Testes**: 29/29 passando, capturas atualizadas.

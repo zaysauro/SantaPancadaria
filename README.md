@@ -70,7 +70,16 @@ tests/e2e/                          Playwright: gameplay (22 testes) e vídeos d
 
 ## Pipeline de arte
 
-**Personagens e objetos: 3D com reskin pixel art 16-bit.** Os 13 lutadores (Bruno, Miyuki, 6 inimigos e 5 chefes) e 35 objetos de rua são modelados proceduralmente em three.js (animação fluida) e, desde a v0.4, renderizados com a "pele" das folhas 2D originais de `art/reference/`: material cel-shading com 3 faixas de luz, luz principal quente e ambiente roxo (sombras mudam de matiz em vez de ficarem cinza), cabeça e mãos maiores, olhos de 1×2 px. `tools/pixelart.py` reduz cada quadro (renderizado em 4×) para 1 pixel de arte = 1 pixel de jogo, com alfa duro, paleta única de 44 cores por personagem (sem dither), linhas internas onde uma forma passa na frente de outra (passe de profundidade) e contorno escuro de 1 px tingido pela cor vizinha. Chefes grandes são renderizados maiores (`px` em `chars.js`) para continuar 1:1; no jogo essas texturas usam filtro "nearest".
+**Personagens: sprites 2D originais remasterizados (v0.5).** Os lutadores voltaram a ser os desenhos 2D originais recortados das folhas de `art/reference/` (os atlases da v0.2 ficam intactos em `art/sprites_2d_src/`). `python3 tools/remaster_2d.py` (ou `npm run sprites`) gera as versões que o jogo carrega:
+- remove restos do fundo quadriculado e pixels soltos;
+- corrige quadros recortados errados: os socos e o dano da Miyuki desenhados com calça jeans ganham as pernas dela (short e tênis) da pose de guarda, e o quadro de caminhada do Bruno com as pernas da Miyuki foi retirado;
+- limpa o ruído de compressão sem borrar detalhes, com um pouco mais de contraste e cor;
+- redimensiona uma única vez para o tamanho de tela (Lanczos + nitidez), então o jogo desenha 1:1 em vez de encolher os sprites borrados em tempo real;
+- adiciona um contorno escuro fino;
+- refaz os inimigos e chefes como trocas de paleta dos heróis, como no jogo original, mas com regiões de cor suavizadas que mantêm o sombreamento, em vez das manchas da recoloração antiga;
+- mapeia os nomes antigos de animação para o conjunto de golpes atual (jab, direto, rasteira, agarrão, joelhada…).
+
+**Objetos de rua: 3D com reskin pixel art 16-bit.** Os 35 objetos são modelados em three.js e reduzidos a pixel art por `tools/pixelart.py` (cel-shading, paleta limitada, linhas internas e contorno). O mesmo baker ainda sabe renderizar lutadores 3D (`npm run bake:3d-fighters`), mas isso sobrescreveria os sprites 2D.
 
 **Cenários 16-bit.** `python3 tools/pixelize_stages.py` lê as pinturas em alta definição guardadas em `art/stages_hd/<tema>/` e grava as camadas do jogo em `public/assets/stages/`: paleta limitada por camada (neon e janelas acesas pesam mais), dither ordenado 4×4 só nos degradês, linhas escuras nas bordas fortes e gradação de cor para o tom dos sprites. Nunca lê a própria saída, então pode ser rodado de novo à vontade.
 

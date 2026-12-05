@@ -3,7 +3,7 @@ export const GAME_WIDTH = 960;
 export const GAME_HEIGHT = 540;
 /** Gravity for jump height (pixels/s²) in the vertical "h" axis. */
 export const GRAVITY = 1500;
-/** Fighters are baked as pixel art at 0.72 px/cm, drawn 1:1 (Bruno stands ~128px). */
+/** Remastered 2D sprites are pre-resampled to their on-screen size (tools/remaster_2d.py): drawn 1:1. */
 export const CHAR_SCALE = 1;
 /** Walkable floor band (screen y of the feet). Facades stand on FLOOR_TOP. */
 export const FLOOR_TOP = 340;
