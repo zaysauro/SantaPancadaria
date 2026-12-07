@@ -4,6 +4,8 @@ Beat 'em up arcade 2D de rolagem lateral para navegador, estrelado por **Bruno**
 
 Jogar: https://santa-pancadaria.vercel.app
 
+Escopo, pilares, direção de arte e próximos marcos: [`docs/ESCOPO_E_DIRECOES.md`](docs/ESCOPO_E_DIRECOES.md).
+
 ## Controles
 
 | Ação | Teclado | Toque (paisagem) |
